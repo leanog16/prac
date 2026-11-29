@@ -22,7 +22,7 @@
   }
   window.pracSave = saveRemote;
   function loadApp() {
-    const script = document.createElement('script'); script.src = 'app.js'; document.body.appendChild(script);
+    const script = document.createElement('script'); script.src = 'app.js?v=20261129'; document.body.appendChild(script);
   }
   function setMode(next) {
     mode = next;

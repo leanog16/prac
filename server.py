@@ -40,6 +40,15 @@ async def lifespan(app):
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
 
+@app.middleware('http')
+async def revalidate_static(request: Request, call_next):
+    # File names aren't hashed: make browsers and Cloudflare revalidate (cheap 304s via ETag)
+    # so a deploy shows up immediately instead of after the edge cache expires.
+    response = await call_next(request)
+    if not request.url.path.startswith('/api/'):
+        response.headers['Cache-Control'] = 'no-cache'
+    return response
+
 class Credentials(BaseModel):
     username: str
     password: str
