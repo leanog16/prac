@@ -181,6 +181,12 @@ done < logs/app.log
 > [!plain] In plain English
 > `for` repeats for each item in a list; `while` repeats as long as a command succeeds (`read` succeeds until the input runs out).
 
+> [!whynot] Why not `for line in $(cat file)`?
+> It doesn't loop over lines: `$(cat file)` is split on **all** whitespace and then globbed, so a line with spaces becomes several iterations and a `*` expands to filenames. It also reads the whole file into memory first. `while IFS= read -r line; do …; done < file` reads one line at a time, keeps spaces and backslashes intact, and works on files of any size.
+
+> [!deep] Why `read` needs `IFS=` and `-r`
+> `read` splits what it reads using `IFS`, and by default that strips leading and trailing spaces and tabs from the line. Setting `IFS=` (empty, just for the `read` command) keeps the line exactly as it is. By default `read` also treats backslashes as escape characters, so `C:\temp` loses its backslash; `-r` turns that off. A last line without a trailing newline makes `read` return failure even though it read data, so robust loops use `while IFS= read -r line || [[ -n $line ]]`.
+
 ## Common mistakes
 
 > [!mistake] `for line in $(cat file)`
@@ -493,4 +499,46 @@ while IFS= read -r line; do
   esac
 done < "$1"
 echo "no errors in $n lines"
+:::
+
+:::exercise
+id: lp-debug-sum
+level: 2
+title: "Debug: the total is a formula"
+mode: script
+debug: true
+---
+This script should print the sum of its arguments (`./sum.sh 3 4 5` prints `12`), but it prints `0+3+4+5`. Fix it.
+---starter
+#!/bin/bash
+total=0
+for n in "$@"; do
+  total=$total+$n
+done
+echo "$total"
+---test
+args: 3 4 5
+---test
+args: 10
+---test
+args: 
+---hint
+In bash, `$total+$n` is just text glued together. Which syntax does arithmetic?
+---solution
+#!/bin/bash
+total=0
+for n in "$@"; do
+  total=$((total + n))
+done
+echo "$total"
+---explain
+Bash variables are strings; `+` only means addition inside arithmetic, `$(( … ))` or `(( … ))`. `total=$((total + n))` (or `((total += n))`) adds numbers; with no arguments the loop doesn't run and the total stays 0.
+---mistake
+total=\$total\+
+`$total+$n` concatenates text. Use arithmetic expansion: `total=$((total + n))`.
+:::
+
+:::reading
+- [Looping constructs](https://www.gnu.org/software/bash/manual/bash.html#Looping-Constructs) in the Bash manual.
+- [BashFAQ/001: how can I read a file line by line?](https://mywiki.wooledge.org/BashFAQ/001) on the Wooledge wiki.
 :::

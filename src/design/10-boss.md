@@ -71,13 +71,19 @@ One more number worth checking is **realtime fan-out**: every change is pushed t
 
 Clear requirements and estimates, a simple design first, then deliberate scaling of the actual bottlenecks, explicit trade-offs, and failure handling. Not memorized diagrams.
 
+> [!whynot] Why not present one perfect design?
+> There isn't one. Interviewers (and design reviews) evaluate how you **reason**: whether you clarified requirements and estimated load, identified the bottleneck that matters, made choices with stated trade-offs, and adapted when constraints changed. Presenting alternatives briefly ("fan-out on write is simpler, but celebrities break it, so…") and choosing deliberately is stronger than presenting a polished design you can't defend under questioning.
+
+> [!deep] Learning from real systems
+> Many companies publish how their systems work and how they failed. Engineering blogs (Netflix, Uber, Discord, Cloudflare, Stripe, Slack) describe migrations and architectures with real numbers; public post-incident reviews (Cloudflare's, AWS's service event summaries, GitLab's 2017 database incident) show how designs fail in practice and how teams recover. Reading a few is the fastest way to build intuition for which risks matter at scale, and they make excellent material to reason about in interviews.
+
 :::exercise
 id: proj-design-10-celebrity
 level: 3
 title: "Project 10: the giant workspace"
 mode: answer
 ---
-Taskboard adds a workspace announcement feed built with fan-out on write (see "News feed" above). A company workspace has 40,000 members. How many feed-list writes does a single announcement cause?
+Taskboard adds a workspace announcement feed built with **fan-out on write**: when someone posts, the post is copied into each member's own feed list. A company workspace has 40,000 members. How many feed-list writes does a single announcement cause?
 ---answer
 40000
 ---answer
@@ -227,4 +233,10 @@ shard_key: workspace_id
 task_ids: snowflake
 cache: cache-aside, delete on change
 events: outbox to kafka, keyed by board_id
+:::
+
+:::reading
+- [System design primer](https://github.com/donnemartin/system-design-primer), a large community-maintained study guide.
+- [The Amazon Builders' Library](https://aws.amazon.com/builders-library/): how Amazon builds and operates its services.
+- [Cloudflare blog: post-mortems](https://blog.cloudflare.com/tag/post-mortem/).
 :::

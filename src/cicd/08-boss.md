@@ -34,6 +34,12 @@ minutes: 60
 
 Each file has one job, one trigger family, and the permissions it needs, nothing more. When something breaks, the file name tells you where to look.
 
+> [!whynot] Why not debug a workflow by pushing commits until it's green?
+> Every attempt costs a commit, a queue wait and a full run, and the history fills with "fix ci" commits. Check YAML locally first (`actionlint` catches syntax errors, wrong expressions and unknown keys), run steps' scripts locally or in the same container image, use `workflow_dispatch` to rerun on demand, and enable **debug logging** (re-run with debug logging, or set `ACTIONS_STEP_DEBUG`) to see what the runner actually did. Tools like `act` can run many workflows locally.
+
+> [!deep] Why a workflow doesn't run at all
+> Most "it never ran" cases come down to how triggers are evaluated. The workflow file must be on the right branch: `schedule` and `workflow_dispatch` use the **default branch's** copy; `push` uses the pushed commit's copy. Path and branch filters must match (filters combine, and `paths` with `paths-ignore` can't be used together for the same event). Events created by the default `GITHUB_TOKEN` (a push from a workflow, a PR opened by a bot) deliberately **don't** trigger new workflow runs, to prevent loops: use a GitHub App token or a PAT if you need that. And a YAML error shows up only on the Actions tab, not as a failing check.
+
 :::exercise
 id: cb-full-pipeline
 level: 4
@@ -152,6 +158,7 @@ jobs:
 id: cb-never-runs
 level: 3
 title: The workflow that never runs
+debug: true
 mode: code
 lang: yaml
 file: .github/workflows/ci.yml
@@ -203,6 +210,7 @@ jobs:
 id: cb-leaky
 level: 4
 title: The over-privileged, leaky workflow
+debug: true
 mode: code
 lang: yaml
 file: .github/workflows/deploy.yml
@@ -370,6 +378,7 @@ jobs:
 id: cb-cache-miss
 level: 3
 title: The cache that never hits
+debug: true
 mode: code
 lang: yaml
 file: .github/workflows/ci.yml
@@ -542,4 +551,9 @@ push
 push
 ---explain
 For pull_request events, `github.ref` is `refs/pull/<n>/merge`, so the condition is never true. Deploy on `push` to `main`.
+:::
+
+:::reading
+- [Troubleshooting workflows](https://docs.github.com/en/actions/monitoring-and-troubleshooting-workflows/troubleshooting-workflows/about-troubleshooting-workflows) and [enabling debug logging](https://docs.github.com/en/actions/monitoring-and-troubleshooting-workflows/troubleshooting-workflows/enabling-debug-logging).
+- [actionlint](https://github.com/rhysd/actionlint), a static checker for workflow files.
 :::

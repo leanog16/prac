@@ -100,6 +100,12 @@ Edit `main.py` on your machine: the container sees the new file immediately thro
 > [!plain] In plain English
 > A **named volume** is storage Docker manages for you (use it for databases). A **bind mount** maps a folder on your machine into the container (use it for source code during development).
 
+> [!whynot] Why not bind-mount a host directory for the production database?
+> A bind mount ties the container to one host's directory layout, ownership and permissions: the database's user inside the container must match the file owner on the host, a typo in the path silently creates an empty directory, and moving to another host means copying paths around by hand. A **named volume** is managed by Docker, created with the right permissions, portable across hosts, and can be backed by volume drivers (network storage, cloud disks). Keep bind mounts for development, where editing source from the host is the point.
+
+> [!deep] Where volume data actually lives
+> On Linux, a named volume is a directory under `/var/lib/docker/volumes/<name>/_data`, mounted into the container's mount namespace at the target path, bypassing overlayfs entirely, which is why volumes are faster than the container's writable layer for heavy I/O. On Docker Desktop (macOS, Windows), containers run inside a Linux VM, so named volumes live inside the VM (fast), while bind mounts must cross the VM boundary through a file-sharing layer, which is why bind-mounted `node_modules` or big source trees can feel slow there. When a volume is empty and first mounted over a path that has files in the image, Docker copies those files into it; bind mounts never do that, they just hide what was there.
+
 ## Common mistakes
 
 > [!mistake] Bind-mounting over files the image needs
@@ -320,4 +326,9 @@ path: ops/docker/06-dev-mount.sh
 docker run -d --name api-dev -p 8000:8000 -v ./:/app taskboard:dev uvicorn main:app --host 0.0.0.0 --port 8000 --reload
 sed -i 's/"ok"/"live"/' main.py
 curl -s localhost:8000/health
+:::
+
+:::reading
+- [Volumes](https://docs.docker.com/engine/storage/volumes/) and [bind mounts](https://docs.docker.com/engine/storage/bind-mounts/) in the Docker docs.
+- [Storage overview](https://docs.docker.com/engine/storage/): volumes, bind mounts and tmpfs compared.
 :::

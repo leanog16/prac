@@ -133,6 +133,12 @@ The image built from `main` is tagged with the **commit SHA**, and **that exact 
 
 Aim for **under 10 minutes** from push to a green or red pull request. Past that, developers start batching changes and stop waiting for results, which defeats the purpose. Lessons 3 and 7 are about keeping it fast.
 
+> [!whynot] Why not long-lived feature branches merged at the end?
+> A branch that lives for weeks diverges from main a little more every day: the final merge brings a pile of conflicts, the combined code has never been tested together, and the review is too big to read carefully. Integrating small changes at least daily keeps every merge small, every conflict fresh in someone's mind, and CI testing what will actually ship. Unfinished work hides behind feature flags instead of in branches.
+
+> [!deep] Where the ideas came from
+> Continuous integration was popularized by Extreme Programming in the late 1990s (Kent Beck), and Martin Fowler's 2000 article described the practice: everyone commits to the mainline at least daily, every commit triggers an automated build with self-testing code, and a broken build is fixed immediately. **Continuous delivery** (Jez Humble and David Farley's 2010 book) extended the pipeline to production: every change becomes a release candidate that passes through automated stages. The DORA research programme later measured what predicts software delivery performance, and its four key metrics (deployment frequency, lead time for changes, change failure rate and time to restore service) are now the standard way teams measure a pipeline's health.
+
 ## Common mistakes
 
 > [!mistake] Pipelines that only run on main
@@ -290,4 +296,10 @@ sha-3f2c1ab
 sha-3f2c1ab
 ---explain
 Only the SHA tag is immutable and identical to what staging tested; `latest` and `main` move with every merge.
+:::
+
+:::reading
+- [Continuous integration](https://martinfowler.com/articles/continuousIntegration.html), Martin Fowler.
+- [DORA's four key metrics](https://dora.dev/guides/dora-metrics-four-keys/).
+- [Trunk-based development](https://trunkbaseddevelopment.com/).
 :::

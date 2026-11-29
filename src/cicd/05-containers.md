@@ -3,6 +3,7 @@ id: cicd-containers
 title: Building & publishing images
 summary: Building Docker images in CI with Buildx, logging in to GitHub Container Registry, Docker Hub and Amazon ECR, tagging strategies with docker/metadata-action, registry and GitHub Actions layer caches, multi-platform builds, scanning with Trivy before pushing, and SBOM/provenance attestations.
 minutes: 35
+requires: cicd-builds, docker-caching
 ---
 > [!project] Taskboard, step 5: publishing the image
 > Every merge to `main` now produces `ghcr.io/acme/taskboard:sha-<commit>`, built with a layer cache, scanned for vulnerabilities, and pushed only if the scan is clean.
@@ -177,6 +178,12 @@ The scan gate blocks publication when the scanner finds a vulnerability covered 
 
 > [!plain] In plain English
 > CI builds the image the same way every time, labels it with the commit it came from, checks it for known security holes, and only then uploads it where servers can download it.
+
+> [!whynot] Why not tag images only with `latest` or the branch name?
+> Moving tags like `latest` or `main` can't tell you what's running or roll back to an exact previous build, and two deploys a minute apart may pull different images. Tag every build with the **commit SHA** (immutable and traceable to the code), add a semantic version for releases, and deploy by SHA or digest. A moving tag can still exist as a convenience pointer, but nothing should depend on it.
+
+> [!deep] Buildx and the BuildKit cache in CI
+> `docker/setup-buildx-action` creates a **BuildKit builder** (often in a container) so the build can use BuildKit's features: multi-platform builds (using QEMU emulation or native nodes), cache import/export, secrets and attestations. Because each runner starts with an empty cache, the layer cache must be stored somewhere: `type=gha` saves it in GitHub's cache service, `type=registry` pushes a cache image next to your image, `type=inline` embeds cache metadata in the image itself. `mode=max` caches intermediate stages of multi-stage builds too, which matters when the expensive work happens in a builder stage.
 
 :::quiz
 q: Which permission does the GITHUB_TOKEN need to push images to ghcr.io?
@@ -746,4 +753,10 @@ With `docker/metadata-action` and `tags: type=sha` (default short SHA, prefix `s
 sha-9c1e2f0
 ---solution
 sha-9c1e2f0
+:::
+
+:::reading
+- [docker/build-push-action](https://github.com/docker/build-push-action) and [cache storage backends](https://docs.docker.com/build/cache/backends/).
+- [Publishing Docker images](https://docs.github.com/en/actions/use-cases-and-examples/publishing-packages/publishing-docker-images) in the GitHub docs.
+- [SLSA build provenance](https://slsa.dev/spec/v1.0/provenance) and [Sigstore](https://www.sigstore.dev/).
 :::

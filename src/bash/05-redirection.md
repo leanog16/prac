@@ -185,6 +185,12 @@ cat reports/problems.txt
 > [!plain] In plain English
 > `>` sends output into a file, `|` sends it into another command, `2>` handles error messages. They compose: `cmd 2>/dev/null | sort > out.txt`.
 
+> [!whynot] Why not write intermediate results to temporary files instead of piping?
+> Temp files work, but pipes are better when the data flows one way. Both programs run **at the same time**, so the first results appear immediately and a huge input never has to fit on disk; the kernel's pipe buffer (64 KB on Linux) applies backpressure, pausing a fast writer until the reader catches up. Temp files need names, cleanup (with `trap`), and care with concurrent runs. Use a file when you need the data twice or want to inspect it; use a pipe when it's a stream.
+
+> [!deep] File descriptors behind `>`, `2>&1` and `|`
+> Every process has a table of open **file descriptors**: 0 is stdin, 1 stdout, 2 stderr. Before starting a command, the shell rearranges that table: `> file` opens the file and makes descriptor 1 point at it (with `dup2`); `2>&1` makes descriptor 2 a copy of whatever 1 points at **at that moment**, which is why order matters; `|` creates a pipe (a kernel buffer with a read end and a write end) and connects the left command's 1 to the write end and the right command's 0 to the read end. The programs themselves never know: they just write to descriptor 1. You can see them in `/proc/<pid>/fd`.
+
 ## Common mistakes
 
 > [!mistake] Reading and writing the same file
@@ -425,4 +431,10 @@ cat reports/404-count.txt
 ---solution
 mkdir -p reports
 grep -c 404 logs/access.log | tee reports/404-count.txt
+:::
+
+:::reading
+- [Redirections](https://www.gnu.org/software/bash/manual/bash.html#Redirections) and [pipelines](https://www.gnu.org/software/bash/manual/bash.html#Pipelines) in the Bash manual.
+- [BashGuide: input and output](https://mywiki.wooledge.org/BashGuide/InputAndOutput) on the Wooledge wiki.
+- [pipe(7)](https://man7.org/linux/man-pages/man7/pipe.7.html): how Linux pipes and their buffers work.
 :::

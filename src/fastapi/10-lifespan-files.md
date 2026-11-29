@@ -219,6 +219,12 @@ Every choice there defends against something: an allow-list of types, a **server
 > [!plain] In plain English
 > Uploads arrive as `multipart/form-data`, not JSON. `UploadFile` gives you the file's name, type and a way to read it in pieces. Never trust what the client says about its file.
 
+> [!whynot] Why not read uploaded files with `await file.read()`?
+> `read()` with no size loads the whole upload into memory. A 2 GB upload, or ten concurrent 200 MB ones, can exhaust a container's memory and kill the process. Read in chunks (`await file.read(1024 * 1024)` in a loop) while writing to disk or object storage, enforce a maximum size as you go, and check the content type and the file's actual bytes rather than trusting the filename. For large files, better still: have the client upload directly to S3 with a presigned URL, so your API never handles the bytes.
+
+> [!deep] Where uploads live while you handle them
+> Starlette parses multipart form data as it streams in and stores each file in a `SpooledTemporaryFile`: kept in memory until it passes a size threshold (1 MB by default), then spilled to a temporary file on disk. `UploadFile` wraps that file with async methods. So your endpoint runs only after the whole upload has been received and spooled; the size limit that protects you from enormous bodies has to be set at the reverse proxy (nginx's `client_max_body_size`) or checked in middleware before parsing. `StreamingResponse`, in the other direction, sends a generator's chunks as they're produced, so a big export never has to fit in memory.
+
 ## Common mistakes
 
 > [!mistake] Storing uploads inside the container
@@ -777,4 +783,9 @@ def task_rows(tasks):
 def export_tasks(session: SessionDep):
     tasks = session.exec(select(Task).order_by(Task.id)).all()
     return StreamingResponse(task_rows(tasks), media_type="text/csv")
+:::
+
+:::reading
+- [Lifespan events](https://fastapi.tiangolo.com/advanced/events/), [request files](https://fastapi.tiangolo.com/tutorial/request-files/) and [custom responses](https://fastapi.tiangolo.com/advanced/custom-response/) in the FastAPI docs.
+- [Starlette requests: request files](https://www.starlette.io/requests/#request-files).
 :::

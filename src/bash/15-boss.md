@@ -83,6 +83,12 @@ Then schedule it. A crontab line `0 7 * * * /usr/local/bin/logwatch.sh summary /
 - One function per job, `local` variables, `main "$@"`.
 - Run `shellcheck logwatch.sh`: it catches most quoting and logic bugs automatically.
 
+> [!whynot] Why not keep growing the script?
+> Bash is excellent glue: starting programs, piping between them, moving files. It's poor at data structures, error handling and testing. Once a script needs nested data, JSON, retries with backoff, or more than a couple of hundred lines, rewrite it in Python (or Go), calling out to commands where that's simpler. A shorter Bash script that calls a well-tested program is better than a long Bash program nobody wants to touch.
+
+> [!deep] Making scripts safe to run twice
+> Scripts run from cron or CI eventually run twice at once, or get re-run after half-failing. Three tools make them robust. `flock` takes a lock on a file so a second copy exits or waits (`exec 9>/var/lock/backup.lock; flock -n 9 || exit 1`). **Atomic writes**: write to a temporary file in the same directory, then `mv` it over the target; a rename is atomic, so readers see either the old file or the new one, never half of it. **Idempotent steps**: `mkdir -p`, checking whether work is already done, and `trap` for cleanup, so a re-run picks up where the last one failed.
+
 :::exercise
 id: bb-log-summary
 level: 3
@@ -137,7 +143,7 @@ echo "$rows" | awk -F, '{ s += $2 } END { printf "  average: %d\n", s / NR }'
 :::exercise
 id: bb-backup
 level: 3
-title: Timestamped backups
+title: Back up several files
 mode: script
 ---
 Write a script that takes one or more file names. For each, copy it into `archive/` as `NAME.bak` and print `backed up NAME`. If a file doesn't exist, print `skipped NAME (missing)` and keep going. At the end print `done: N backed up, M skipped`.
@@ -473,4 +479,10 @@ args: logs/access.log
 ---solution
 #!/bin/bash
 cut -d: -f2 "$1" | sort | uniq -c | awk '{ print $2, $1 }'
+:::
+
+:::reading
+- [ShellCheck wiki](https://www.shellcheck.net/wiki/): an explanation for every warning.
+- [Bash pitfalls](https://mywiki.wooledge.org/BashPitfalls) on the Wooledge wiki: 60-odd common mistakes, explained.
+- [flock(1)](https://man7.org/linux/man-pages/man1/flock.1.html).
 :::

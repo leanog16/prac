@@ -118,6 +118,12 @@ The database URL's host is `taskboard-db`, the container name. In the FastAPI tr
 > [!plain] In plain English
 > A Docker network is a private LAN for containers. Containers on it can call each other by name; the outside world only reaches the ports you explicitly publish with `-p`.
 
+> [!whynot] Why not use `--network host` and skip port mapping?
+> Host networking removes the network namespace: the container uses the host's interfaces directly, so it's slightly faster and needs no `-p`. But you lose isolation (the container can bind any host port and reach every local service), two containers can't both listen on 8080, and container DNS by name doesn't work the same way. On Docker Desktop it doesn't do what you'd expect, because the "host" is the internal VM. Keep host networking for special cases (some monitoring agents, very high packet rates); use user-defined networks and published ports normally.
+
+> [!deep] veth pairs, bridges and iptables
+> Each container gets its own network namespace with a virtual Ethernet interface (`eth0`), one end of a **veth pair** whose other end is plugged into a Linux **bridge** on the host (`docker0` for the default network, a separate bridge per user-defined network). The bridge switches packets between containers on the same network. Outbound traffic is NAT'ed to the host's address by iptables (or nftables) rules, and `-p 8080:80` adds a DNAT rule forwarding host port 8080 to the container's address. On user-defined networks, Docker runs an embedded DNS server at `127.0.0.11` inside each container that resolves service and container names, which is why names work there but not on the default bridge.
+
 ## Common mistakes
 
 > [!mistake] `localhost` inside a container
@@ -222,6 +228,7 @@ docker network connect shop web
 id: dn-fix-host
 level: 3
 title: Fix the unreachable API
+debug: true
 mode: file
 file: Dockerfile
 cwd: /home/student/fastapi-app
@@ -350,4 +357,9 @@ path: ops/docker/07-internal-call.sh
 ---solution
 docker run -d --name proxy --network taskboard-net nginx
 docker exec proxy curl -s http://api:8000/tasks
+:::
+
+:::reading
+- [Networking overview](https://docs.docker.com/engine/network/) and [bridge network driver](https://docs.docker.com/engine/network/drivers/bridge/) in the Docker docs.
+- [Packet filtering and firewalls](https://docs.docker.com/engine/network/packet-filtering-firewalls/): how published ports interact with iptables (and why they can bypass ufw).
 :::

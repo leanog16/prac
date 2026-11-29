@@ -171,6 +171,12 @@ Anchoring a pattern to its surroundings (quotes, spaces, `^` line start, `$` lin
 > [!plain] In plain English
 > A regular expression is a tiny pattern language. `.` is any character, `*` "zero or more of the previous", `[abc]` "one of these", `^`/`$` start/end of line. `-E` turns on the modern syntax where `+ ? { } |` work without backslashes.
 
+> [!whynot] Why not use regular expressions to parse JSON, HTML or CSV?
+> A regex can find lines containing `"status": 500` for a quick look, but these formats nest, quote and escape (a comma inside a quoted CSV field, a `>` inside an HTML attribute, a key in a nested JSON object) in ways a regex can't track reliably. For real extraction use a parser: `jq` for JSON, `xmllint` or a script for HTML/XML, a CSV library (or `csvkit`) for CSV. Use `grep` to narrow things down, a parser to read them.
+
+> [!deep] Why grep is so fast
+> GNU grep avoids looking at most of the input. For a literal string it uses the **Boyer-Moore** idea: compare from the end of the pattern and skip ahead by up to the pattern's length on a mismatch, so longer patterns search faster. For regular expressions it compiles the pattern into a **DFA** (a state machine that reads each byte exactly once, never backtracking), first finds candidate lines with fast literal scanning, and only then runs the full matcher on those. Backreferences (`\1`) can't be expressed as a DFA, which is why patterns that use them can be dramatically slower.
+
 ## Common mistakes
 
 > [!mistake] Forgetting to quote the pattern
@@ -403,4 +409,10 @@ Print, sorted and de-duplicated, the **component names** (the word inside square
 `grep ERROR`, then `grep -o '\[[a-z]*\]'`, then strip brackets with `tr -d '[]'`.
 ---solution
 grep ERROR logs/app.log | grep -o '\[[a-z]*\]' | tr -d '[]' | sort -u
+:::
+
+:::reading
+- [GNU grep manual](https://www.gnu.org/software/grep/manual/grep.html), including the regex syntax chapter.
+- [regex(7)](https://man7.org/linux/man-pages/man7/regex.7.html): POSIX basic and extended regular expressions.
+- [Why GNU grep is fast](https://lists.freebsd.org/pipermail/freebsd-current/2010-August/019310.html), Mike Haertel (grep's original author).
 :::

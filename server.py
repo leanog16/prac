@@ -16,6 +16,8 @@ from pydantic import BaseModel
 
 ROOT = Path(__file__).resolve().parent
 SESSION_AGE = 30 * 24 * 60 * 60
+# Per-account data the site saves (see SYNCED in site/app.js).
+SYNCED_KEYS = ('progress', 'drafts', 'project', 'notes', 'bookmarks', 'srs', 'activity')
 
 def connect():
     return pymysql.connect(host=os.getenv('MYSQL_HOST', '127.0.0.1'), port=int(os.getenv('MYSQL_PORT', '3306')),
@@ -90,7 +92,7 @@ def get_account_data(request: Request):
 @app.put('/api/data/{key}')
 def save_account_data(key: str, data: AccountData, request: Request):
     check_origin(request)
-    if key not in ('progress', 'drafts', 'project'):
+    if key not in SYNCED_KEYS:
         raise HTTPException(404, 'Not found.')
     value = json.dumps(data.value, ensure_ascii=False)
     if len(value.encode('utf-8')) > 2_000_000:

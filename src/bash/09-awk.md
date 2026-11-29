@@ -171,6 +171,12 @@ awk '$3 == "ERROR" { print $1, $2, $4 }' logs/app.log
 awk '$10 > 5000 { big++ } END { print big, "large responses" }' logs/access.log
 ```
 
+> [!whynot] Why not chain `cut`, `grep` and `sort` instead of learning awk?
+> For simple column picking, `cut` is enough. awk earns its place when you need **logic per line** (conditions on several fields, arithmetic, state across lines) or **aggregation** (totals per key with associative arrays) in one pass. `cut` also can't split on runs of spaces, which awk does by default. A rough rule: one column, use `cut`; a condition or a sum, use awk; more than about ten lines of awk, use Python.
+
+> [!deep] awk's associative arrays are hash tables
+> `count[$1]++` creates an entry the first time a key is seen and increments it after that: a hash table, exactly like a Python `dict` or `Counter`, which is why awk can count per key in O(n) without sorting. All awk arrays are associative (even `a[1]`, `a[2]` use string keys), and `for (k in a)` visits keys in an unspecified order, so pipe the output to `sort` when order matters. The language dates from 1977 (Aho, Weinberger and Kernighan, hence the name), and its pattern-action model inspired Perl.
+
 ## Common mistakes
 
 > [!mistake] Using double quotes around the program
@@ -408,4 +414,10 @@ path: ops/commands/09-levels.sh
 From `logs/app.log`, print each log level (field 3) with how many lines have it, as `LEVEL: N`, sorted by count **descending** (ties alphabetical).
 ---solution
 awk '{ n[$3]++ } END { for (l in n) print l ": " n[l] }' logs/app.log | sort -t: -k2,2rn -k1,1
+:::
+
+:::reading
+- [The GNU Awk user's guide](https://www.gnu.org/software/gawk/manual/gawk.html).
+- [The AWK Programming Language](https://awk.dev/), by its authors (second edition, 2023).
+- [awk(1p)](https://man7.org/linux/man-pages/man1/awk.1p.html): the POSIX specification, for portable scripts.
 :::

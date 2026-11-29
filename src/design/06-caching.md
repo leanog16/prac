@@ -3,6 +3,7 @@ id: design-caching
 title: Caching
 summary: Where caches live (browser, CDN, application, database), cache-aside, read-through, write-through and write-behind, TTLs and invalidation, eviction policies like LRU, hit ratio math, hot keys, cache stampedes and how to prevent them, and negative caching.
 minutes: 40
+requires: design-databases, ds-hash
 ---
 > [!project] Taskboard, step 6: a cache in front of the database
 > Board loads peak at 30,000 per second. Replicas could serve that, but a cache does it with a fraction of the hardware and lower latency. This step adds a Redis cache of whole boards, sized from lesson 2's estimate (20 GB), keeps it fresh when tasks change, and protects it from the classic failure modes.
@@ -105,6 +106,12 @@ So an LRU `get` moves the key to the end; a `put` stores the value, moves it to 
 - **Cache stampede (thundering herd)**: a hot key expires and thousands of requests miss at once, all hitting the database. Fixes: a **lock** so only one request recomputes while others wait or serve stale; refresh hot keys **before** they expire; TTL jitter.
 - **Penetration**: requests for boards that don't exist always miss and always hit the database (a buggy integration polling a deleted board, bots trying ids 1, 2, 3…). Fix: **negative caching**: store a marker such as the string `"__missing__"` for a short TTL, and treat a cached marker as "not found"; plus rate limiting.
 - **Cold start**: after a cache restart everything misses at once. Warm the cache gradually or keep replicas.
+
+> [!whynot] Why not cache everything for a long time?
+> A cache trades freshness for speed. Long TTLs on data that changes (prices, permissions, stock levels) serve wrong answers, and invalidating precisely is hard; caching data that's rarely read wastes memory and lowers the hit rate for data that matters. Cache what's read far more often than it changes, choose a TTL from how stale it may be, and never cache authorization decisions longer than you can tolerate a revoked permission still working.
+
+> [!deep] Why Redis is fast, and where it isn't
+> Redis keeps all data in memory and executes commands on a **single thread** with an event loop, so each command is atomic without locks and most complete in microseconds; network round trips dominate, which is why pipelining and batching matter. Since version 6 it uses extra threads for network I/O, but commands still run one at a time, so one slow command (`KEYS *`, a huge `SMEMBERS`, a long Lua script) blocks every client. Persistence is optional (snapshots and/or an append-only file), and replication is asynchronous, so a failover can lose recent writes: fine for a cache, worth knowing before using it as a primary store.
 
 :::quiz
 q: In cache-aside, what should happen when a task on board 12 moves to `done`?
@@ -321,4 +328,10 @@ Taskboard serves 30,000 board loads per second at peak with a 95% cache hit rati
 1500
 ---explain
 5% miss: 0.05 × 30,000 = 1,500.
+:::
+
+:::reading
+- [Caching overview](https://aws.amazon.com/caching/) and [caching best practices](https://aws.amazon.com/caching/best-practices/) from AWS.
+- [Scaling Memcache at Facebook](https://www.usenix.org/system/files/conference/nsdi13/nsdi13-final170_update.pdf) (NSDI 2013).
+- [Redis documentation](https://redis.io/docs/latest/).
 :::

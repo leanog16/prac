@@ -207,6 +207,12 @@ Each part has a job:
 
 With `set -e`, many unhandled command failures end the script, but failures in conditions, most pipeline positions, and parts of `&&`/`||` lists have exceptions. `grep -c` **exits 1 when it counts zero**, which isn't an error for us, so `|| true` absorbs it. Knowing which commands use non-zero exits for "nothing found" (`grep`, `diff`, `test`) saves a lot of confusion.
 
+> [!whynot] Why not rely on `set -e` to catch every error?
+> `set -e` is a useful safety net, but it has many deliberate exceptions: it's ignored for commands in `if` conditions, in `&&`/`||` lists (except the last), in functions called from such contexts, and by default it doesn't see failures on the left of a pipe (that's what `pipefail` adds). So a script can still carry on after a failure you assumed would stop it. Use `set -euo pipefail` as a baseline, and still check the important commands explicitly (`cmd || { echo "cmd failed" >&2; exit 1; }`).
+
+> [!deep] How the kernel runs a script: the shebang
+> When you run `./deploy.sh`, the kernel opens the file and looks at its first two bytes. If they're `#!`, it reads the rest of the line as an interpreter path (and at most one argument) and runs that interpreter with the script's path as an argument: `#!/usr/bin/env bash` runs `/usr/bin/env bash ./deploy.sh`, and `env` finds `bash` on your `PATH`. Without a shebang, the shell that launched it guesses (usually running it with `sh`). That's why a script needs execute permission **and** a correct shebang, and why `bash script.sh` works on a file without either.
+
 ## Common mistakes
 
 > [!mistake] `[ $var = x ]` with an empty variable
@@ -423,7 +429,7 @@ level: 3
 title: File type by extension
 mode: script
 ---
-Write a script that prints the category of its argument by extension using `case`: `image` for `.jpg`, `.jpeg`, `.png` (any case is **not** required; lowercase only), `document` for `.pdf` or `.txt`, `code` for `.sh` or `.py`, and `unknown` otherwise.
+Write a script that prints the category of its argument by extension using `case`: `image` for `.jpg`, `.jpeg`, `.png` (lowercase extensions only; you don't need to handle `.JPG`), `document` for `.pdf` or `.txt`, `code` for `.sh` or `.py`, and `unknown` otherwise.
 ---test
 args: photo.png
 ---test
@@ -642,4 +648,10 @@ elif [ "$n" -le 3 ]; then
 else
   echo CRITICAL
 fi
+:::
+
+:::reading
+- [Shell scripts](https://www.gnu.org/software/bash/manual/bash.html#Shell-Scripts) and [Bash conditional expressions](https://www.gnu.org/software/bash/manual/bash.html#Bash-Conditional-Expressions) in the Bash manual.
+- [BashFAQ/105: why doesn't set -e do what I expected?](https://mywiki.wooledge.org/BashFAQ/105) on the Wooledge wiki.
+- [Google's shell style guide](https://google.github.io/styleguide/shellguide.html).
 :::

@@ -170,6 +170,12 @@ Putting each condition on its own line makes the query read like the requirement
 > [!plain] In plain English
 > `WHERE` is a test that runs once per row. Rows where the test is **true** stay; rows where it's false (or unknown, because of NULL) are dropped.
 
+> [!whynot] Why not wrap the column in a function, like `WHERE LOWER(email) = 'ana@x.io'`?
+> It works, but an index on `email` stores the original values, so the database can't use it to find `LOWER(email)`: it has to compute the function for every row (a full scan). Conditions whose column is left bare (`email = ?`, `hire_date >= '2024-01-01'`) are called **sargable**, and they can use an index. When you really need a case-insensitive lookup, store a normalized copy, use a case-insensitive collation (`COLLATE NOCASE` in SQLite), or create an **expression index** on `LOWER(email)`. The same goes for `WHERE YEAR(hire_date) = 2024`: write it as a range.
+
+> [!deep] How a LIKE pattern is matched
+> `LIKE 'Ana%'` (a fixed prefix) can use an index the same way a range does: everything from `'Ana'` up to just before `'Anb'`. SQLite applies this "LIKE optimization" only when the column's collation matches LIKE's case sensitivity, which is why it sometimes surprises people. A pattern starting with a wildcard, `LIKE '%ana%'`, can't use a normal index at all: there's no sorted position to start from, so every row is checked. For searching words inside text, databases offer **full-text indexes** (SQLite's FTS5, PostgreSQL's `tsvector` with GIN indexes), which index individual words instead of whole values.
+
 ## Common mistakes
 
 > [!mistake] Mixing AND and OR without parentheses
@@ -405,4 +411,10 @@ path: db/reports/02-urgent.sql
 Show `task_id`, `title`, `priority` and `status` for every **high-priority** task (`priority = 1`) whose status is `todo` or `doing`.
 ---solution
 SELECT task_id, title, priority, status FROM tasks WHERE priority = 1 AND status IN ('todo', 'doing');
+:::
+
+:::reading
+- [Expressions](https://www.sqlite.org/lang_expr.html) in the SQLite documentation: operators, precedence, `LIKE`, `BETWEEN`, `IN` and `IS`.
+- [Comparison functions and operators](https://www.postgresql.org/docs/current/functions-comparison.html) in the PostgreSQL manual.
+- [The WHERE clause](https://use-the-index-luke.com/sql/where-clause) in *Use The Index, Luke*: which conditions can use an index.
 :::

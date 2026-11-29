@@ -29,6 +29,12 @@ Interviewers rarely want "the" answer; they want to see a process:
 
 Being able to talk through that structure clearly matters more than any particular class diagram.
 
+> [!whynot] Why not start an OO design question by writing code?
+> Code fixes decisions early: class names, ownership of behaviour, relationships. Changing them later costs more than talking first. Spend the first few minutes on nouns, verbs and rules, sketch the classes and their responsibilities, then walk a concrete scenario through the sketch to find what's missing. Interviewers want to see that reasoning; a quickly written class hierarchy that doesn't survive the first scenario scores lower than a clear sketch with sound trade-offs.
+
+> [!deep] Value objects versus entities
+> Domain-driven design distinguishes **entities**, which have identity that persists while their attributes change (a `Member` is the same member after changing their email; compare by id), from **value objects**, defined entirely by their attributes and immutable (a `Money(5, "EUR")` equals any other 5 EUR; compare by value). Modelling amounts, date ranges, emails and addresses as small immutable value objects (Java records) instead of raw primitives puts validation and behaviour in one place (`range.overlaps(other)`) and removes a whole class of bugs, like adding euros to dollars.
+
 :::exercise
 id: proj-java-11-reservation
 level: 4
@@ -85,6 +91,8 @@ file: ClaimQueue.java
 path: java/src/main/java/taskboard/ClaimQueue.java
 ---
 Write `ClaimQueue` that keeps claims per item in arrival order: a `private final Map<String, Deque<Claim>> queues = new HashMap<>()`; `void add(Claim r)` appending to `queues.computeIfAbsent(r.itemId(), k -> new ArrayDeque<>())`; and `Optional<Claim> next(String itemId)` that removes and returns the first claim (`pollFirst()`), or `Optional.empty()` if there's no queue.
+
+`Claim` is the record from the previous exercise: `public record Claim(String itemId, String memberName, LocalDate placedOn)`.
 ---starter
 import java.util.ArrayDeque;
 import java.util.Deque;
@@ -247,7 +255,7 @@ addOne(ada);
 System.out.println(ada.getName() + " " + ada.getOpenTasks());
 ```
 
-What does it print?
+`Member` is the project class: `new Member(name, email)` starts with 0 open tasks, `addTask()` adds one to `getOpenTasks()`, and `getName()` returns the name. What does the code above print?
 ---answer
 Ada 1
 ---solution
@@ -280,4 +288,9 @@ broken encapsulation
 encapsulation
 ---explain
 Public mutable state plus no invariant checks. Make `balance` private, validate in `withdraw`, and use `BigDecimal` for money.
+:::
+
+:::reading
+- *Head First Design Patterns* and *Domain-Driven Design* (Eric Evans), chapters on entities and value objects.
+- [Value object](https://martinfowler.com/bliki/ValueObject.html), Martin Fowler.
 :::

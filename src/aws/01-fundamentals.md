@@ -145,6 +145,12 @@ aws sts get-caller-identity --profile taskboard-staging
 > [!plain] In plain English
 > AWS is a catalog of rentable building blocks (servers, databases, storage, networks). An **account** is your private space where those blocks live and get billed; a **region** is where in the world they physically run.
 
+> [!whynot] Why not run everything in one AWS account?
+> One account means production, staging and experiments share the same blast radius and the same limits: a developer's broad test permissions sit next to production data, a runaway test can exhaust a service quota production needs, and costs are hard to separate. Separate accounts (via AWS Organizations) are the strongest isolation boundary AWS has, they're free, and service control policies can apply guardrails to whole groups of them. A common starting point: management, security/logging, staging and production accounts.
+
+> [!deep] Regions, AZs and the control plane
+> Each **region** is a separate deployment of AWS services with its own endpoints (`ec2.eu-west-1.amazonaws.com`), so a failure rarely crosses regions. Inside, each **Availability Zone** is one or more data centres with independent power, cooling and networking, connected to the others by low-latency links. Services separate the **control plane** (APIs that create and change resources) from the **data plane** (the resources doing their work). Data planes are built to keep running even when a control plane is impaired: your instances keep serving while the API to launch new ones is struggling, which is why resilient designs avoid depending on control-plane calls during recovery.
+
 ## Common mistakes
 
 > [!mistake] Resources in the wrong region
@@ -399,4 +405,10 @@ Taskboard stores attachments in the bucket `taskboard-attachments-prod`, under t
 arn:aws:s3:::taskboard-attachments-prod/tasks/*
 ---solution
 arn:aws:s3:::taskboard-attachments-prod/tasks/*
+:::
+
+:::reading
+- [AWS global infrastructure](https://aws.amazon.com/about-aws/global-infrastructure/) and [Regions and Availability Zones](https://docs.aws.amazon.com/whitepapers/latest/aws-fault-isolation-boundaries/regions.html).
+- [Shared responsibility model](https://aws.amazon.com/compliance/shared-responsibility-model/).
+- [AWS Well-Architected Framework](https://docs.aws.amazon.com/wellarchitected/latest/framework/welcome.html).
 :::

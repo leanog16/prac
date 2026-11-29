@@ -134,6 +134,12 @@ That last query is the first real piece of analysis: a **computed column**. SQL 
 > [!plain] In plain English
 > `SELECT` picks **columns** (what you want to see), `FROM` names the **table** (where it lives). Everything after that just narrows, sorts or reshapes those rows.
 
+> [!whynot] Why not `SELECT *` everywhere?
+> `SELECT *` is perfect for exploring a table you've never seen. In application code and saved queries it causes trouble: it fetches columns you don't use (more I/O and network, and it can stop an index from covering the query), the result's shape silently changes when someone adds or reorders a column, and code that reads columns by position breaks. Name the columns you need; the query then documents itself.
+
+> [!deep] What the database does with your SELECT
+> A SQL statement is a description of the result, not a list of steps. The database **parses** it into a tree, **resolves** table and column names against the schema, then the **query planner** considers different ways to get the result (scan the whole table or use an index, which join order, which join algorithm) and estimates their costs from statistics about the data. The cheapest plan is compiled and run. In SQLite the plan becomes a program for a small virtual machine (the VDBE); `EXPLAIN QUERY PLAN SELECT …` shows the plan in words, and `EXPLAIN` shows the bytecode. That separation, *what* in SQL and *how* in the planner, is why the same query can get faster after you add an index, without changing a character of it.
+
 ## Common mistakes
 
 > [!mistake] Forgetting commas, or adding one too many
@@ -305,4 +311,10 @@ path: db/reports/01-estimates.sql
 The team estimates work in hours, but the time tracker counts minutes. Show each task's `title`, `estimate_hours`, and a computed column `estimate_minutes` equal to the estimate times 60. (Tasks nobody estimated show `NULL`, meaning "no value"; lesson 5 is all about it.)
 ---solution
 SELECT title, estimate_hours, estimate_hours * 60 AS estimate_minutes FROM tasks;
+:::
+
+:::reading
+- [SELECT](https://www.sqlite.org/lang_select.html) in the SQLite documentation, including the processing order of each clause.
+- [Queries: overview](https://www.postgresql.org/docs/current/queries-overview.html) in the PostgreSQL manual.
+- [The SQLite query planner](https://www.sqlite.org/queryplanner.html): how a SELECT turns into lookups.
 :::

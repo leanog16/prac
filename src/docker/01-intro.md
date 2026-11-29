@@ -3,6 +3,7 @@ id: docker-intro
 title: Containers & images
 summary: What problem Docker solves, how containers differ from virtual machines, images vs containers, registries and image names, and your first docker run.
 minutes: 25
+requires: bash-nav
 ---
 > [!project] Track project: shipping Taskboard
 > In the FastAPI track you built **Taskboard**, a task-tracking API. A copy lives in `~/taskboard` here: `main.py`, `requirements.txt`, tests, and a `.env` file with development secrets. Over this track you'll package it into an image, give it a PostgreSQL database, wire everything with Compose, and harden it for production. Each lesson's **Project** exercises run in the Docker simulator, so you'll see real output.
@@ -119,6 +120,12 @@ That second command downloaded (pulled) a Python image, started a container from
 
 > [!plain] In plain English
 > An **image** is a frozen package: an operating-system filesystem plus your app and its dependencies. A **container** is a running copy of an image, isolated from other processes. One image can run as many containers.
+
+> [!whynot] Why not just use virtual machines, or install everything on the server?
+> Installing directly on a server works until two apps need different versions of the same library, or until you need a second identical server and can't remember every step. VMs fix the isolation, but each carries a whole operating system: gigabytes of disk, minutes to boot, and an OS to patch per app. Containers package just the app and its user-space dependencies, start in under a second and share the host kernel, so you can run dozens per machine and rebuild them from a file. VMs still win when you need a different kernel or a hard security boundary between tenants.
+
+> [!deep] Namespaces and cgroups: what a container really is
+> There's no "container" object in the Linux kernel. A container is an ordinary process started with **namespaces**, which give it a private view of the system: its own process IDs (it sees itself as PID 1), network interfaces, mount table, hostname, users and IPC. **cgroups** (control groups) limit and account for its CPU, memory, I/O and process count. Its root filesystem is the image's layers stacked with a union filesystem (overlayfs). Docker's engine (`dockerd`) asks **containerd** to manage containers, and containerd uses **runc**, a small program that sets up the namespaces and cgroups and starts your process. `ps` on the host shows container processes like any other.
 
 ## Common mistakes
 
@@ -328,4 +335,10 @@ path: ops/docker/01-explore.sh
 Run a throwaway `python:3.12-slim` container that lists the contents of `/usr/local/bin` (where Python and pip are installed).
 ---solution
 docker run --rm python:3.12-slim ls /usr/local/bin
+:::
+
+:::reading
+- [What is a container?](https://docs.docker.com/get-started/docker-concepts/the-basics/what-is-a-container/) and [Docker overview](https://docs.docker.com/get-started/docker-overview/) in the Docker docs.
+- [namespaces(7)](https://man7.org/linux/man-pages/man7/namespaces.7.html) and [cgroups(7)](https://man7.org/linux/man-pages/man7/cgroups.7.html) manual pages.
+- [Open Container Initiative](https://opencontainers.org/): the image and runtime specifications every tool implements.
 :::

@@ -178,6 +178,12 @@ FROM products
 ORDER BY price;
 ```
 
+> [!whynot] Why not store dates as text like `'14/03/2025'`?
+> Text in a day/month/year format sorts wrongly (`'02/12/2025'` comes before `'14/03/2024'`), compares wrongly, and can't use date functions without parsing. Store dates in a real date type where the database has one, or, in SQLite, which has no separate date type, as ISO 8601 text (`'2025-03-14'`, which sorts and compares correctly as text) or as a Unix timestamp. Do formatting for humans at the very end, in the query's output or in the application, never in the stored value.
+
+> [!deep] Type affinity: SQLite's flexible types
+> Most databases enforce a column's declared type strictly. SQLite uses **type affinity**: a column declared `INTEGER` *prefers* integers and converts `'42'` into 42, but will still store `'hello'` there if it can't convert it. Each **value** has its own storage class (NULL, INTEGER, REAL, TEXT or BLOB). That's why `CAST` matters more in SQLite, and why comparing a TEXT `'10'` with an INTEGER 9 can surprise you. Since version 3.37, `CREATE TABLE … STRICT` makes SQLite enforce declared types like other databases. PostgreSQL and MySQL check types on insert and raise errors (MySQL, outside strict mode, may truncate or coerce with only a warning).
+
 ## Common mistakes
 
 > [!mistake] Integer division
@@ -425,4 +431,10 @@ For every task with status `done`, return `title`, `created_on`, `done_on` and `
 `JULIANDAY(b) - JULIANDAY(a)` is the number of days between two dates; `CAST(… AS INTEGER)` drops the fraction.
 ---solution
 SELECT title, created_on, done_on, CAST(JULIANDAY(done_on) - JULIANDAY(created_on) AS INTEGER) AS days_to_done FROM tasks WHERE status = 'done';
+:::
+
+:::reading
+- [Core functions](https://www.sqlite.org/lang_corefunc.html) and [date and time functions](https://www.sqlite.org/lang_datefunc.html) in the SQLite documentation.
+- [Datatypes in SQLite](https://www.sqlite.org/datatype3.html): storage classes and type affinity.
+- [Conditional expressions](https://www.postgresql.org/docs/current/functions-conditional.html) in the PostgreSQL manual: `CASE`, `COALESCE`, `NULLIF`.
 :::

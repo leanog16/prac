@@ -155,6 +155,12 @@ HAVING SUM(quantity) >= 10;
 > [!plain] In plain English
 > `WHERE` filters rows **before** grouping; `HAVING` filters groups **after**. "Only delivered orders" is a WHERE. "Only products that sold at least 10" is a HAVING.
 
+> [!whynot] Why not `SELECT dept_id, first_name, MAX(salary) … GROUP BY dept_id`?
+> It looks like it returns the name of the top earner in each department, but `first_name` isn't grouped or aggregated, so which name comes back is undefined. Strict databases (PostgreSQL, and MySQL by default since 5.7) reject the query. SQLite accepts it, and as a special case uses the row that supplied the `MAX`; with `AVG` or `COUNT` the name comes from an arbitrary row. Write what you mean: join back to the maximum, or use a window function (`ROW_NUMBER() OVER (PARTITION BY dept_id ORDER BY salary DESC)`).
+
+> [!deep] How GROUP BY runs: hashing or sorting
+> To group, the engine must bring rows with the same key together. **Hash aggregation** keeps a hash table from each group key to running totals (count, sum, min…) and updates it as rows stream past: O(n), but memory grows with the number of groups. **Sort aggregation** sorts the rows by the key, then sums each run of equal keys: O(n log n), but it streams with little memory, and it's free if an index already delivers rows in key order. That's why `AVG` is stored internally as a running sum and count, and why `COUNT(DISTINCT x)` is more expensive than `COUNT(x)`: it needs a set of seen values per group.
+
 ## Common mistakes
 
 > [!mistake] Averaging an average
@@ -424,4 +430,38 @@ Row filters (not done, has an assignee) go in `WHERE`; the "at least 2" filter i
 `SUM` skips tasks without an estimate, as lesson 5 explained.
 ---solution
 SELECT assignee_id, COUNT(*) AS open_tasks, SUM(estimate_hours) AS hours FROM tasks WHERE status <> 'done' AND assignee_id IS NOT NULL GROUP BY assignee_id HAVING COUNT(*) >= 2 ORDER BY open_tasks DESC, assignee_id;
+:::
+
+:::exercise
+id: agg-debug-where-count
+level: 2
+title: "Debug: misuse of aggregate"
+debug: true
+---
+List each `dept_id` with more than 3 employees, and how many it has as `headcount`, ordered by `dept_id`. The query fails with an error about misusing an aggregate. Fix it.
+---starter
+SELECT dept_id, COUNT(*) AS headcount
+FROM employees
+WHERE COUNT(*) > 3
+GROUP BY dept_id
+ORDER BY dept_id;
+---hint
+When does `WHERE` run, relative to `GROUP BY`? Does a count per department exist yet at that point?
+---solution
+SELECT dept_id, COUNT(*) AS headcount
+FROM employees
+GROUP BY dept_id
+HAVING COUNT(*) > 3
+ORDER BY dept_id;
+---explain
+`WHERE` filters individual rows before grouping, so there are no group counts for it to test. Conditions on aggregates go in `HAVING`, which runs after `GROUP BY`.
+---mistake
+\bwhere\b[^;]*\bcount\s*\(
+`WHERE` runs before grouping and can't use aggregates. Put conditions on `COUNT`, `SUM`, `AVG` and friends in `HAVING`.
+:::
+
+:::reading
+- [Aggregate functions](https://www.sqlite.org/lang_aggfunc.html) in the SQLite documentation.
+- [Aggregate functions](https://www.postgresql.org/docs/current/tutorial-agg.html) in the PostgreSQL tutorial, and [GROUP BY and HAVING](https://www.postgresql.org/docs/current/queries-table-expressions.html#QUERIES-GROUP).
+- [Bare columns in an aggregate query](https://www.sqlite.org/lang_select.html#bareagg): SQLite's special case, explained.
 :::

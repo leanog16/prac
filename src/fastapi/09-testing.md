@@ -201,6 +201,12 @@ def test_priority_out_of_range_is_422(client):
 
 For each endpoint, test the **happy path** and each **failure you designed**: 404, 409, 422, 401, 403. Those error paths are exactly the ones that break silently during refactors. Arrange-act-assert keeps each test readable: set up data, make one request, check the result.
 
+> [!whynot] Why not test against the production database, or mock everything?
+> Testing against a shared database makes tests depend on each other and on whatever data happens to be there, and one bad test can damage real data. Mocking the database entirely makes tests fast but proves little: the SQL and the transaction behaviour are exactly what breaks. Use a **dedicated test database** recreated (or rolled back) per test: SQLite in memory for speed when your queries are portable, or a disposable PostgreSQL container when you rely on its features. Mock only what's slow or external: email, payment providers, other teams' APIs.
+
+> [!deep] TestClient runs your app in-process
+> `TestClient` (built on `httpx`) doesn't open a network socket. It calls your ASGI app directly, running it in a separate thread with its own event loop, so tests look synchronous even for `async` endpoints. Middleware, dependencies, validation and exception handlers all run exactly as in production; only the server (uvicorn) is skipped. Using it as a context manager (`with TestClient(app) as client:`) also runs the **lifespan** startup and shutdown. For fully async tests, `httpx.AsyncClient` with `ASGITransport` does the same inside your test's own event loop.
+
 ## Common mistakes
 
 > [!mistake] Tests that depend on each other
@@ -707,4 +713,10 @@ def client():
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()
+:::
+
+:::reading
+- [Testing](https://fastapi.tiangolo.com/tutorial/testing/) and [testing dependencies with overrides](https://fastapi.tiangolo.com/advanced/testing-dependencies/) in the FastAPI docs.
+- [pytest fixtures](https://docs.pytest.org/en/stable/how-to/fixtures.html).
+- [CORS](https://fastapi.tiangolo.com/tutorial/cors/) and [middleware](https://fastapi.tiangolo.com/tutorial/middleware/).
 :::

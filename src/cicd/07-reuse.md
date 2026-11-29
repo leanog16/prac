@@ -250,6 +250,12 @@ When the platform team adds a security scan to the template and releases `v2.1`,
 > [!plain] In plain English
 > A reusable workflow is a pipeline other pipelines can call, like a function: it takes inputs, does its jobs, and can return outputs.
 
+> [!whynot] Why not copy the working workflow into every repository?
+> Copies drift: a security fix or a faster cache setup lands in one repository and not the twenty others. A **reusable workflow** or **composite action** lives in one place, is versioned (callers pin a tag or SHA), and updates everywhere by bumping that reference. Keep the shared part generic, with inputs for what differs, and leave each repository's workflow as a short call.
+
+> [!deep] Reusable workflows versus composite actions
+> A **reusable workflow** (`on: workflow_call`) is a whole workflow: it can define several jobs with their own runners, environments and permissions, and the caller invokes it as a job (`uses: org/repo/.github/workflows/build.yml@v1`). Secrets must be passed explicitly (or with `secrets: inherit`). A **composite action** is a bundle of **steps** that runs inside the caller's job, on the caller's runner, sharing its filesystem and environment. Use a reusable workflow to standardize a whole pipeline stage; use a composite action to share a sequence of steps (set up toolchain, cache, install). Reusable workflows can nest up to a few levels deep, and callers can't add steps inside them.
+
 :::quiz
 q: What's the key difference between a reusable workflow and a composite action?
 + a reusable workflow provides whole jobs (own runners, environments); a composite action provides steps that run inside the caller's job
@@ -671,4 +677,10 @@ jobs:
     uses: acme/ci-templates/.github/workflows/python-service.yml@v2
     with:
       python-version: "3.13"
+:::
+
+:::reading
+- [Reusing workflows](https://docs.github.com/en/actions/sharing-automations/reusing-workflows) and [creating a composite action](https://docs.github.com/en/actions/sharing-automations/creating-actions/creating-a-composite-action).
+- [Using concurrency](https://docs.github.com/en/actions/writing-workflows/choosing-what-your-workflow-does/control-the-concurrency-of-workflows-and-jobs).
+- [Dependabot version updates](https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/about-dependabot-version-updates).
 :::

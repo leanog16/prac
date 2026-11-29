@@ -116,6 +116,7 @@ function inline(s) {
   s = s.replace(/\u0000(\d+)\u0000/g, (m, i) => `<code>${esc(codes[+i])}</code>`);
   return s;
 }
+const slug = s => s.toLowerCase().replace(/`/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
 function md(src) {
   const lines = src.replace(/\r/g, '').split('\n');
   let html = '';
@@ -133,7 +134,7 @@ function md(src) {
       const code = body.join('\n');
       const run = flags.includes('run');
       const label = (flags.find(f => f.startsWith('title=')) || '').slice(6).replace(/_/g, ' ');
-      const context = run ? 'Runnable example · fresh practice data' :
+      const context = run ? (lang === 'python' ? 'Runnable example' : 'Runnable example · fresh practice data') :
         (!label && ['bash', 'sh', 'shell', 'console'].includes(lang) ? 'Command example · adapt for your environment' : '');
       html += `<div class="codeblock${run ? ' runnable' : ''}" data-lang="${lang}"${run ? ' data-run="1"' : ''}>` +
         (label || context ? `<div class="code-label">${esc([label, context].filter(Boolean).join(' · '))}</div>` : '') +
@@ -154,9 +155,15 @@ function md(src) {
       let kind = 'note', title = '';
       const km = /^\[!(\w+)\]\s*(.*)$/.exec(body[0] || '');
       if (km) { kind = km[1].toLowerCase(); title = km[2]; body.shift(); }
-      const titles = { tip: 'Tip', warn: 'Watch out', note: 'Note', exam: 'Exam focus', why: 'Why it works', project: 'Project', plain: 'In plain English', mistake: 'Common mistake' };
+      const titles = { tip: 'Tip', warn: 'Watch out', note: 'Note', exam: 'Exam focus', why: 'Why it works', project: 'Project', plain: 'In plain English', mistake: 'Common mistake', deep: 'Under the hood', whynot: 'Why not something else?' };
       const heading = kind === 'project' && title ? (/^track project:/i.test(title) ? title.replace(/^track project:/i, 'Project:') : `Project · ${title}`) : title || titles[kind] || 'Note';
-      html += `<aside class="callout callout-${kind}"><div class="callout-title">${inline(heading)}</div>${md(body.join('\n'))}</aside>\n`;
+      if (kind === 'deep') {
+        // Optional depth: collapsed by default so lessons stay short.
+        html += `<details class="deep"><summary><span class="deep-k">Under the hood</span><span class="deep-t">${inline(title || 'How it works')}</span></summary><div class="deep-body">${md(body.join('\n'))}</div></details>\n`;
+        continue;
+      }
+      const cid = kind === 'mistake' || kind === 'whynot' ? ` id="${kind}-${slug(title || titles[kind])}"` : '';
+      html += `<aside class="callout callout-${kind}"${cid}><div class="callout-title">${kind === 'whynot' ? '<span class="callout-k">Trade-off</span> ' : ''}${inline(heading)}</div>${md(body.join('\n'))}</aside>\n`;
       continue;
     }
     if (/^\|/.test(line)) {
@@ -212,9 +219,19 @@ function parseModule(file, track) {
   const lesson = [];
   const exercises = [];
   const quiz = [];
+  let reading = '';
   let i = 0;
   while (i < lines.length) {
     const l = lines[i];
+    if (/^:::reading\s*$/.test(l)) {
+      const blk = [];
+      i++;
+      while (i < lines.length && !/^:::\s*$/.test(lines[i])) blk.push(lines[i++]);
+      i++;
+      reading = md(blk.join('\n'));
+      if (!/<a href="https:/.test(reading)) throw new Error(`${file}: :::reading needs https links`);
+      continue;
+    }
     if (/^:::exercise\s*$/.test(l)) {
       const blk = [];
       i++;
@@ -235,7 +252,11 @@ function parseModule(file, track) {
     i++;
   }
   exercises.sort((a, b) => (a.project ? 1 : 0) - (b.project ? 1 : 0) || a.level - b.level);
-  return { id: meta.id, title: meta.title, summary: meta.summary || '', minutes: +(meta.minutes || 20), track, lesson: md(lesson.join('\n')), exercises, quiz };
+  const html = md(lesson.join('\n'));
+  // Common-mistake callouts, so a failed check can point back to them.
+  const mistakes = [...html.matchAll(/<aside class="callout callout-mistake" id="([^"]+)"><div class="callout-title">([\s\S]*?)<\/div>/g)].map(m => ({ id: m[1], title: m[2].replace(/<[^>]+>/g, '') }));
+  const requires = (meta.requires || '').split(',').map(x => x.trim()).filter(Boolean);
+  return { id: meta.id, title: meta.title, summary: meta.summary || '', minutes: +(meta.minutes || 20), track, lesson: html, exercises, quiz, reading, requires, mistakes };
 }
 function parseExercise(blk, file, track, modId) {
   const ex = { fields: {}, sections: {} };
@@ -262,6 +283,20 @@ function parseExercise(blk, file, track, modId) {
     explain: sec('explain').length ? md(sec('explain')[0]) : '',
     starter: sec('starter')[0] || '',
   };
+  // Debugging exercises start from broken code the learner has to fix.
+  if (f.debug === 'true') {
+    out.debug = true;
+    if (!out.starter) throw new Error(`${file}: debug exercise ${f.id} needs a broken ---starter`);
+  }
+  // "Explain my mistake": a pattern on the learner's answer and what it usually means.
+  out.mistakes = sec('mistake').map(r => {
+    const lines = r.split('\n');
+    let re = lines[0], neg = false;
+    if (re.startsWith('!')) { neg = true; re = re.slice(1); }
+    try { new RegExp(re, 'im'); } catch (e) { throw new Error(`${file}: exercise ${f.id} bad mistake pattern ${re}`); }
+    return { re, neg, msg: md(lines.slice(1).join('\n').trim()) };
+  });
+  if (!out.mistakes.length) delete out.mistakes;
   if (f.project === 'true' || /^proj-/.test(f.id)) {
     out.project = true;
     // Where this step's work lives in the learner's Taskboard repo.
@@ -269,6 +304,21 @@ function parseExercise(blk, file, track, modId) {
   }
   if (!out.solution) throw new Error(`${file}: exercise ${f.id} has no solution`);
   const mode = f.mode || (track === 'sql' ? 'sql' : 'cmd');
+  if (mode === 'python') {
+    // Real Python, run in the browser (Pyodide) against test snippets.
+    out.kind = 'python';
+    out.lang = 'python';
+    out.file = f.file || 'solution.py';
+    if (f.limit) out.limit = +f.limit;
+    out.tests = sec('test').map(t => {
+      const lab = /^#\s*(.+)$/.exec(t.split('\n')[0]);
+      return { code: t, label: lab ? lab[1].trim() : '', hide: /^#\s*(?:big|efficiency)/i.test(t) };
+    });
+    if (!out.tests.length) throw new Error(`${file}: python exercise ${f.id} has no ---test sections`);
+    if (!out.starter) throw new Error(`${file}: python exercise ${f.id} needs a ---starter`);
+    out.solutionHtml = highlight(out.solution, 'python');
+    return out;
+  }
   if (mode === 'code') {
     out.kind = 'code';
     out.lang = f.lang || 'python';
@@ -336,6 +386,88 @@ function parseQuiz(blk, file, modId, n) {
   return q;
 }
 
+// ------------------------------------------------------------ glossary
+// src/glossary.md: "## Term", then optional "aliases: a, b", "see: module-id" and
+// "tracks: id, id" lines, then a one- or two-sentence definition. "tracks:" limits where the
+// term is underlined in lessons, for words that mean something else elsewhere ("container",
+// "heap", "rollback"); the glossary page and search still list it everywhere.
+function parseGlossary(file) {
+  if (!fs.existsSync(file)) return [];
+  const out = [];
+  let cur = null;
+  for (const line of fs.readFileSync(file, 'utf8').replace(/\r/g, '').split('\n')) {
+    let m;
+    if ((m = /^##\s+(.+)$/.exec(line))) { cur = { id: slug(m[1]), term: m[1].trim(), aliases: [], see: '', def: [] }; out.push(cur); continue; }
+    if (!cur) continue;
+    if ((m = /^aliases:\s*(.*)$/.exec(line))) cur.aliases = m[1].split(',').map(x => x.trim()).filter(Boolean);
+    else if ((m = /^see:\s*(.*)$/.exec(line))) cur.see = m[1].trim();
+    else if ((m = /^tracks:\s*(.*)$/.exec(line))) cur.tracks = m[1].split(',').map(x => x.trim()).filter(Boolean);
+    else if (line.trim()) cur.def.push(line.trim());
+  }
+  return out.map(g => ({ ...g, def: inline(g.def.join(' ')) }));
+}
+// Marks the first use of each glossary term in a lesson, outside code, links and headings.
+function annotateGlossary(html, glossary) {
+  const used = new Set();
+  const forms = [];
+  for (const g of glossary) for (const f of [g.term, ...g.aliases]) forms.push({ g, f });
+  forms.sort((a, b) => b.f.length - a.f.length);
+  const reFor = f => new RegExp(`(^|[^\\w-])(${f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})(?![\\w-])`, /^[A-Z0-9]{2,}$/.test(f) ? '' : 'i');
+  forms.forEach(x => { x.re = reFor(x.f); });
+  const parts = html.split(/(<[^>]+>)/);
+  const skip = [];
+  const SKIP = /^(code|pre|a|h[1-4]|button|summary|textarea|th|kbd)$/;
+  for (let i = 0; i < parts.length; i++) {
+    const p = parts[i];
+    if (!p) continue;
+    if (p[0] === '<') {
+      const m = /^<(\/?)([a-z0-9]+)/i.exec(p);
+      if (!m) continue;
+      const tag = m[2].toLowerCase();
+      // A callout title or code label is a div with no nested divs, so the next </div> closes it.
+      if (m[1] && tag === 'div') { if (skip[skip.length - 1] === 'div') skip.pop(); continue; }
+      if (SKIP.test(tag) || (tag === 'div' && /callout-title|code-label/.test(p))) {
+        if (m[1]) { const k = skip.lastIndexOf(tag); if (k >= 0) skip.splice(k, 1); }
+        else if (!/\/>$/.test(p)) skip.push(tag);
+      }
+      continue;
+    }
+    if (skip.length) continue;
+    const hits = [];
+    for (const x of forms) {
+      if (used.has(x.g.id)) continue;
+      const m = x.re.exec(p);
+      if (!m) continue;
+      const at = m.index + m[1].length, end = at + m[2].length;
+      if (hits.some(h => at < h.end && end > h.at)) continue;
+      used.add(x.g.id);
+      hits.push({ at, end, id: x.g.id });
+    }
+    hits.sort((a, b) => b.at - a.at);
+    let text = p;
+    for (const h of hits) text = text.slice(0, h.at) + `<button type="button" class="gl" data-g="${h.id}">${text.slice(h.at, h.end)}</button>` + text.slice(h.end);
+    parts[i] = text;
+  }
+  return parts.join('');
+}
+
+// ------------------------------------------------------------ interview questions
+// src/interview-<track>.md: ":::interview" blocks with "q:" and "kind:" lines,
+// then "---" and a model answer in markdown.
+function parseInterview(file, track) {
+  const raw = fs.readFileSync(file, 'utf8').replace(/\r/g, '');
+  const out = [];
+  const re = /^:::interview\s*\n([\s\S]*?)\n:::\s*$/gm;
+  let m;
+  while ((m = re.exec(raw))) {
+    const [head, ...rest] = m[1].split(/^---\s*$/m);
+    const q = /^q:\s*(.+)$/m.exec(head), kind = /^kind:\s*(\w+)/m.exec(head), id = /^id:\s*([\w-]+)/m.exec(head);
+    if (!q || !id || !rest.length) throw new Error(`${file}: interview block needs id:, q: and a --- answer: ${m[1].slice(0, 80)}`);
+    out.push({ id: `${track}-iv-${id[1]}`, q: inline(q[1]), kind: kind ? kind[1] : 'concept', answer: md(rest.join('---')) });
+  }
+  return out;
+}
+
 // ------------------------------------------------------------ fixture fs
 function fsSpec(dirName) {
   const base = path.join(SRC, dirName || 'fs');
@@ -374,6 +506,10 @@ async function validate(tracks, dbSql, fixtures) {
       if (!MB.matchAnswer(ex.solution, ex.answers)) problems.push(`[${ex.id}] solution doesn't match its answers`);
       continue;
     }
+    if (ex.kind === 'python') continue; // validated in one batch below
+    for (const mk of ex.mistakes || []) {
+      if (new RegExp(mk.re, 'im').test(ex.solution) !== !!mk.neg) problems.push(`[${ex.id}] mistake pattern matches the solution: ${mk.re}`);
+    }
     if (ex.kind === 'sql') {
       const db = freshDb();
       try {
@@ -388,6 +524,17 @@ async function validate(tracks, dbSql, fixtures) {
           ex.expected = last ? { columns: last.columns, rows: last.values.slice(0, 60), total: last.values.length } : { columns: [], rows: [], total: 0 };
         }
         if (ex.ordered && !/order\s+by/i.test(ex.solution)) problems.push(`[${ex.id}] ordered but no ORDER BY`);
+        if (ex.debug) {
+          // the broken starter must not already produce the expected result
+          const db3 = freshDb();
+          try {
+            const r3 = db3.exec(ex.starter);
+            const got = ex.check ? db3.exec(ex.check) : r3;
+            const g = got[got.length - 1];
+            if (g && JSON.stringify(g.values.slice(0, 60)) === JSON.stringify(ex.expected.rows) && g.values.length === ex.expected.total) problems.push(`[${ex.id}] debug starter already gives the expected result`);
+          } catch (e) { /* a starter that errors is a fine bug to fix */ }
+          db3.close();
+        }
         if (ex.ordered || (ex.check && /order\s+by/i.test(ex.check))) {
           // the required order must be fully determined: reversing unordered scans must not change it
           const db2 = freshDb();
@@ -422,6 +569,13 @@ async function validate(tracks, dbSql, fixtures) {
         const run = code => { const sh = new MB.Shell({ fs: MB.VFS.fromSpec(spec), cwd: ex.cwd }); if (ex.setup) { sh.run(ex.setup, { tty: false }); sh.cwd = ex.cwd; } sh.writeFile(ex.file, code + '\n', false); const r = sh.run(ex.run, { tty: false }); let v = ''; if (ex.verify) { sh.cwd = ex.cwd; v = sh.run(ex.verify, { tty: false }).stdout; } return r.stdout + '|' + v; };
         if (run(ex.starter).replace(/\s+/g, ' ').trim() === run(ex.solution).replace(/\s+/g, ' ').trim()) problems.push(`[${ex.id}] starter already produces the expected output`);
       }
+      if (ex.debug && ex.mode !== 'file') {
+        const sh1 = new MB.Shell({ fs: MB.VFS.fromSpec(spec), cwd: ex.cwd }), sh2 = new MB.Shell({ fs: MB.VFS.fromSpec(spec), cwd: ex.cwd });
+        const go = (sh, code) => { if (ex.setup) { sh.run(ex.setup, { tty: false }); sh.cwd = ex.cwd; } if (ex.mode === 'script') { sh.writeFile(ex.file || 'script.sh', code + '\n', false); return sh.run(`bash ${ex.file || 'script.sh'} ${(ex.tests[0] || {}).args || ''}`, { tty: false, stdin: (ex.tests[0] || {}).stdin || '' }); } return sh.run(code, { tty: false }); };
+        const a = go(sh1, ex.starter), b = go(sh2, ex.solution);
+        const va = ex.verify ? (sh1.cwd = ex.cwd, sh1.run(ex.verify, { tty: false }).stdout) : '', vb = ex.verify ? (sh2.cwd = ex.cwd, sh2.run(ex.verify, { tty: false }).stdout) : '';
+        if (a.stdout + va === b.stdout + vb) problems.push(`[${ex.id}] debug starter already produces the expected output`);
+      }
       const runs = ex.mode === 'script' ? ex.tests : [{ args: '', stdin: '' }];
       ex.expected = [];
       for (const tc of runs) {
@@ -437,10 +591,11 @@ async function validate(tracks, dbSql, fixtures) {
   }
   // runnable lesson snippets must run cleanly too
   for (const t of tracks) for (const m of t.modules) {
-    const re = /<textarea class="code-src" hidden>([\s\S]*?)<\/textarea>/g;
+    const re = /<div class="codeblock runnable" data-lang="(\w*)"[\s\S]*?<textarea class="code-src" hidden>([\s\S]*?)<\/textarea>/g;
     let mm;
     while ((mm = re.exec(m.lesson))) {
-      const code = mm[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+      if (mm[1] === 'python') continue; // validated with the Python exercises
+      const code = mm[2].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
       if (t.id === 'sql') {
         const db = freshDb();
         try { db.exec(code); } catch (e) { problems.push(`[${m.id} lesson] SQL error: ${e.message}\n    ${code.split('\n')[0]}`); }
@@ -453,6 +608,63 @@ async function validate(tracks, dbSql, fixtures) {
       }
     }
   }
+  problems.push(...validatePython(tracks));
+  return problems;
+}
+
+// Runs every Python solution through the browser's harness (with CPython), records each
+// test's expected value, and checks that the starter code fails at least one test.
+function validatePython(tracks) {
+  const problems = [];
+  const exs = [];
+  for (const t of tracks) for (const m of t.modules) for (const ex of m.exercises) if (ex.kind === 'python') exs.push(ex);
+  const snippets = [];
+  for (const t of tracks) for (const m of t.modules) {
+    const re = /<div class="codeblock runnable" data-lang="python"[\s\S]*?<textarea class="code-src" hidden>([\s\S]*?)<\/textarea>/g;
+    let mm;
+    while ((mm = re.exec(m.lesson))) snippets.push({ mod: m.id, code: mm[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&') });
+  }
+  if (!exs.length && !snippets.length) return problems;
+  const { spawnSync } = require('child_process');
+  const py = (jobs, seed) => {
+    // pyrun.py caps each test's time and its own memory; this is the backstop for the whole batch.
+    const r = spawnSync('python3', [path.join(__dirname, 'pyrun.py')], { input: JSON.stringify(jobs), maxBuffer: 1 << 28, timeout: 10 * 60 * 1000, killSignal: 'SIGKILL', env: Object.assign({}, process.env, { PYTHONHASHSEED: String(seed), PYTHONDONTWRITEBYTECODE: '1' }) });
+    if (r.error && r.error.code === 'ETIMEDOUT') throw new Error('tools/pyrun.py ran for over 10 minutes and was killed');
+    if (r.error) throw new Error('python3 is needed to validate the Python exercises: ' + r.error.message);
+    if (r.signal) throw new Error(`tools/pyrun.py was killed by ${r.signal}${r.signal === 'SIGKILL' ? ' (out of memory?)' : ''}: ` + r.stderr.toString().slice(0, 2000));
+    if (r.status !== 0) throw new Error('tools/pyrun.py failed: ' + r.stderr.toString().slice(0, 2000));
+    return JSON.parse(r.stdout.toString());
+  };
+  const sol = exs.map(ex => ({ code: ex.solution, tests: ex.tests.map(t => t.code) }));
+  const a = py(sol, 1), b = py(sol, 2);
+  const starters = [];
+  exs.forEach((ex, i) => {
+    const ra = a[i], rb = b[i];
+    if (ra.harness_error) { problems.push(`[${ex.id}] harness: ${ra.harness_error}`); return; }
+    if (ra.compile_error) { problems.push(`[${ex.id}] solution doesn't compile: ${ra.compile_error.message} (line ${ra.compile_error.line})`); return; }
+    ra.results.forEach((r, k) => {
+      const tag = `[${ex.id}] test ${k + 1}`;
+      if (r.error) problems.push(`${tag}: solution raised ${r.error.type}: ${r.error.message}`);
+      else if (r.repr !== rb.results[k].repr) problems.push(`${tag}: result depends on hash order (${r.repr.slice(0, 60)} vs ${rb.results[k].repr.slice(0, 60)}); sort it`);
+      else if (/\u2026 \(\d+ more characters\)$/.test(r.repr)) problems.push(`${tag}: expected value is too long to show; return something smaller`);
+      else if (/^<.*object at 0x/.test(r.repr)) problems.push(`${tag}: expected value is an object without a useful repr`);
+      if (ex.limit && r.ms > ex.limit * 1000 / 5) problems.push(`${tag}: solution took ${r.ms} ms, too close to the ${ex.limit}s limit for a browser`);
+      ex.tests[k].expect = r.repr;
+      if (r.stdout && !ex.tests[k].hide) ex.tests[k].out = r.stdout;
+    });
+    starters.push({ ex, job: { code: ex.starter, tests: ex.tests.map(t => t.code), expected: ex.tests.map(t => t.expect || 'None'), limit: ex.limit } });
+    for (const mk of ex.mistakes || []) if (new RegExp(mk.re, 'im').test(ex.solution) !== !!mk.neg) problems.push(`[${ex.id}] mistake pattern matches the solution: ${mk.re}`);
+  });
+  const sr = py(starters.map(s => s.job), 1);
+  starters.forEach(({ ex }, i) => {
+    const r = sr[i];
+    if (!r.compile_error && r.results.every(x => x.ok)) problems.push(`[${ex.id}] starter already passes every test`);
+  });
+  const sn = py(snippets.map(x => ({ op: 'script', code: x.code })), 1);
+  snippets.forEach((x, i) => {
+    if (sn[i].error && !/fails on purpose/.test(x.code)) problems.push(`[${x.mod} lesson] python snippet raised ${sn[i].error.type}: ${sn[i].error.message}\n    ${x.code.split('\n')[0]}`);
+    if (!sn[i].error && !sn[i].stdout.trim()) problems.push(`[${x.mod} lesson] runnable python snippet prints nothing\n    ${x.code.split('\n')[0]}`);
+  });
   return problems;
 }
 
@@ -467,20 +679,70 @@ async function main() {
     { id: 'aws', title: 'AWS', modules: [] },
     { id: 'java', title: 'Java OOP', modules: [] },
     { id: 'design', title: 'System Design', modules: [] },
+    { id: 'ds', title: 'Data Structures', modules: [] },
+    { id: 'algo', title: 'Algorithms', modules: [] },
   ];
   for (const t of tracks) {
     const dir = path.join(SRC, t.id);
     if (!fs.existsSync(dir)) continue;
     for (const f of fs.readdirSync(dir).filter(f => f.endsWith('.md')).sort()) t.modules.push(parseModule(path.join(dir, f), t.id));
   }
+  const glossary = parseGlossary(path.join(SRC, 'glossary.md'));
+  for (const t of tracks) {
+    const terms = glossary.filter(g => !g.tracks || g.tracks.includes(t.id));
+    for (const m of t.modules) m.lesson = annotateGlossary(m.lesson, terms);
+  }
+  const interview = {};
+  for (const t of tracks) { const f = path.join(SRC, `interview-${t.id}.md`); if (fs.existsSync(f)) interview[t.id] = parseInterview(f, t.id); }
   const dbSql = fs.readFileSync(path.join(SRC, 'db.sql'), 'utf8');
   const fixtures = { base: fsSpec('fs'), docker: fsSpec('fs-docker') };
   const problems = await validate(tracks, dbSql, fixtures);
+  // SQL exercises show which practice tables (and columns) they use, so the learner never has to guess names.
+  const schema = {};
+  for (const m of dbSql.matchAll(/CREATE TABLE (\w+) \(([\s\S]*?)\n\);/g)) {
+    schema[m[1]] = m[2].split('\n').map(l => /^\s{2}(\w+)\s+(?:INTEGER|TEXT|REAL)/.exec(l)).filter(Boolean).map(x => x[1]);
+  }
+  for (const t of tracks) for (const m of t.modules) for (const ex of m.exercises) {
+    if (ex.kind !== 'sql') continue;
+    const used = Object.keys(schema).filter(n => new RegExp('(?<!\\bas\\s)\\b' + n + '\\b', 'i').test(ex.solution));
+    if (used.length) ex.tables = used;
+  }
+  // cross-references: prerequisites and glossary links must point at real modules
+  const modIds = new Set(tracks.flatMap(t => t.modules.map(m => m.id)));
+  for (const t of tracks) for (const m of t.modules) for (const r of m.requires) if (!modIds.has(r)) problems.push(`[${m.id}] requires unknown module ${r}`);
+  for (const g of glossary) if (g.see && !modIds.has(g.see)) problems.push(`[glossary ${g.term}] see: unknown module ${g.see}`);
+  const trackIds = new Set(tracks.map(t => t.id));
+  for (const g of glossary) for (const tid of g.tracks || []) if (!trackIds.has(tid)) problems.push(`[glossary ${g.term}] tracks: unknown track ${tid}`);
+  const gIds = new Set();
+  for (const g of glossary) { if (gIds.has(g.id)) problems.push(`[glossary] duplicate term ${g.term}`); gIds.add(g.id); }
+  // Shell exercises show the practice files they mention, with their first lines, so column layouts are never a guess.
+  const strip = h => h.replace(/<[^>]+>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  for (const t of tracks) for (const m of t.modules) for (const ex of m.exercises) {
+    if (ex.kind !== 'shell' || !ex.prompt) continue;
+    const spec = fixtures[ex.fixture] || fixtures.base;
+    const bases = [ex.cwd || '/home/student', '/home/student'];
+    const found = [];
+    for (const tok of strip(ex.prompt).match(/[\w.\/~-]+\.(?:csv|tsv|txt|log|ini|html|conf|json|md|py|yaml|yml|xml|properties)\b/g) || []) {
+      const rel = tok.replace(/^~\//, '');
+      for (const b of bases) {
+        const p = (rel.startsWith('/') ? rel : b + '/' + rel).replace(/\/+/g, '/');
+        const f = spec[p];
+        if (f && f.content !== undefined && !found.some(x => x.path === p)) {
+          const lines = f.content.replace(/\n$/, '').split('\n');
+          found.push({ path: p, name: rel, lines: lines.length, head: lines.slice(0, 3).map(l => l.length > 100 ? l.slice(0, 97) + '...' : l) });
+          break;
+        }
+      }
+    }
+    if (found.length) ex.files = found.slice(0, 4);
+  }
   const counts = tracks.map(t => `${t.id}: ${t.modules.length} modules, ${t.modules.reduce((a, m) => a + m.exercises.length, 0)} exercises, ${t.modules.reduce((a, m) => a + m.quiz.length, 0)} quiz questions`);
   const extra = {};
   for (const f of fs.readdirSync(SRC).filter(f => /^cheatsheet-.*\.md$/.test(f))) { const p = path.join(SRC, f); if (fs.existsSync(p)) extra[f.replace('.md', '')] = md(fs.readFileSync(p, 'utf8')); }
   for (const t of tracks) for (const m of t.modules) for (const ex of m.exercises) delete ex.expected;
-  const payload = `/* generated by tools/build.js — do not edit */\nwindow.PJ = ${JSON.stringify({ tracks: tracks.filter(t => t.modules.length), dbSql, fs: fixtures.base, fixtures, extra, built: new Date().toISOString().slice(0, 10) })};\n`;
+  const ivCount = Object.values(interview).reduce((a, l) => a + l.length, 0);
+  counts.push(`glossary: ${glossary.length} terms · interview: ${ivCount} questions`);
+  const payload = `/* generated by tools/build.js — do not edit */\nwindow.PJ = ${JSON.stringify({ tracks: tracks.filter(t => t.modules.length), dbSql, schema, fs: fixtures.base, fixtures, extra, glossary, interview, built: new Date().toISOString().slice(0, 10) })};\n`;
   fs.writeFileSync(path.join(ROOT, 'site', 'content.js'), payload);
   console.log(counts.join('\n'));
   console.log(`content.js: ${(payload.length / 1024).toFixed(0)} KB`);

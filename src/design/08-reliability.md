@@ -117,6 +117,12 @@ When overloaded, reject some work early (fast 503s for low-priority requests) so
 
 Strategies from cheapest to most resilient: backups restored elsewhere (RPO hours, RTO hours) → pilot light (minimal standby infrastructure in a second region) → warm standby (scaled-down copy, continuous replication) → active-active (both regions serve traffic). And **test** the recovery: an untested backup is a hope, not a plan.
 
+> [!whynot] Why not retry immediately, as many times as it takes?
+> When a dependency is struggling, immediate unlimited retries multiply its load exactly when it can least handle it: one failed request becomes five, from every client at once, turning a brief slowdown into an outage (a **retry storm**). Retry only idempotent operations, with **exponential backoff and jitter**, a small maximum number of attempts, and an overall deadline; add a circuit breaker so persistent failures fail fast; and make sure only one layer of the stack retries, or the attempts multiply layer by layer.
+
+> [!deep] Why jitter matters
+> With pure exponential backoff, clients that failed at the same moment retry at the same moments too (after 1 s, 2 s, 4 s…), so the load arrives in synchronized spikes that keep knocking the service over. Adding randomness spreads retries out. AWS's analysis compared strategies and found "full jitter" (sleep a random time between 0 and the exponential backoff cap) completes the work with far fewer total calls than no jitter. The same synchronization problem appears with cache expiry (keys set at the same time expire together) and scheduled jobs (everything runs at midnight), and the same fix applies: add randomness.
+
 :::quiz
 q: Why add jitter to retry delays?
 + so many clients don't retry in synchronized waves that overload the recovering service
@@ -343,4 +349,10 @@ mode: answer
 RTO
 ---solution
 RTO
+:::
+
+:::reading
+- [Exponential backoff and jitter](https://aws.amazon.com/blogs/architecture/exponential-backoff-and-jitter/), AWS Architecture Blog.
+- [Timeouts, retries and backoff with jitter](https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/) in the Amazon Builders' Library.
+- [Addressing cascading failures](https://sre.google/sre-book/addressing-cascading-failures/), Google SRE book.
 :::

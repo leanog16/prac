@@ -197,6 +197,12 @@ Every release is safe to roll back to the previous one, because the previous cod
 > [!plain] In plain English
 > Deploying means telling the platform "run this new image instead of the old one", then checking the new version actually works before calling it done.
 
+> [!whynot] Why not deploy on Friday afternoon?
+> The real problem isn't the day; it's deploys that are big, rare and hard to roll back. Teams that deploy small changes many times a day, with automated checks, canaries and one-click rollback, deploy on Fridays without drama. If a Friday deploy feels risky, that's a signal about the pipeline: improve the rollback path and the monitoring. Until then, a "no risky deploys when nobody's around to watch" rule is sensible, whatever day it is.
+
+> [!deep] How a rolling deployment decides it's safe
+> Orchestrators replace instances gradually and gate each step on **health**. ECS starts new tasks up to `maximumPercent`, waits for them to pass the load balancer's health checks, then drains old tasks (stops sending them new requests, waits for in-flight ones up to the deregistration delay) down to `minimumHealthyPercent`. Kubernetes uses `maxSurge`/`maxUnavailable` and **readiness probes**. If new instances never become healthy, the deployment stalls; with ECS's deployment circuit breaker or a progress deadline in Kubernetes, it rolls back automatically. That's why a correct readiness check (ready only when the app can actually serve) is as important as the deploy command.
+
 :::quiz
 q: Which strategy gives the fastest, cleanest rollback?
 - recreate
@@ -645,4 +651,11 @@ if [ "$code" != "401" ]; then
   echo "expected 401 from /tasks without credentials, got $code" >&2
   exit 1
 fi
+:::
+
+:::reading
+- [Deployment strategies](https://docs.aws.amazon.com/whitepapers/latest/overview-deployment-options/deployment-strategies.html) in an AWS whitepaper.
+- [Using environments for deployment](https://docs.github.com/en/actions/managing-workflow-runs-and-deployments/managing-deployments/managing-environments-for-deployment).
+- [Feature toggles](https://martinfowler.com/articles/feature-toggles.html), Pete Hodgson on martinfowler.com.
+- [Parallel change (expand and contract)](https://martinfowler.com/bliki/ParallelChange.html).
 :::

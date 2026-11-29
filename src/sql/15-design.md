@@ -107,6 +107,12 @@ Normalized schemas are best for writes and integrity. Read-heavy systems (report
 > [!plain] In plain English
 > Normalization puts each fact in the table about the thing it describes; joins put the facts back together for reports.
 
+> [!whynot] Why not use natural keys, like email, as the primary key?
+> Natural keys feel meaningful, but they change (people change emails and names; product codes get renumbered), and a primary key is copied into every foreign key that points at it, so a change ripples through many tables. They can also be long, making every index bigger. A **surrogate key** (an auto-increment integer, or a UUID) never changes and means nothing, which is exactly what you want from an identifier. Keep the natural key too, with a `UNIQUE` constraint, so duplicates are still prevented.
+
+> [!deep] Integers, UUIDs and index locality
+> An auto-increment integer is small and always appends at the right edge of the primary-key B-tree, so inserts touch the same few pages and the index stays compact. Random **UUIDv4** keys spread inserts across the whole tree: more page splits, more cache misses and bigger indexes, which hurts write-heavy tables (InnoDB, which stores rows in primary-key order, feels it most). UUIDs are useful when ids are generated outside the database or must be unguessable in URLs. **Time-ordered UUIDs** (UUIDv7, standardized in 2024) and Snowflake-style ids give you both: globally unique, generated anywhere, and roughly increasing, so inserts stay local.
+
 :::quiz
 q: A table keyed by `(student_id, course_id)` has a column `student_name`. Which normal form does it violate?
 - 1NF
@@ -135,7 +141,7 @@ why: Neither side can hold a single FK; the pairs go in their own table (and a l
 :::
 
 :::quiz
-q: Which is a candidate key of `employees`?
+q: A table `employees(emp_id, email, first_name, dept_id)` has `emp_id` as its primary key, and `email` is unique and never NULL. Besides `{emp_id}`, which set is a candidate key?
 + `{email}` (unique and minimal)
 - `{emp_id, email}`
 - `{first_name}`
@@ -306,4 +312,10 @@ insert
 insert anomaly
 ---solution
 insert
+:::
+
+:::reading
+- [Constraints](https://www.postgresql.org/docs/current/ddl-constraints.html) in the PostgreSQL manual: primary, foreign, unique and check constraints.
+- [Database normalization](https://en.wikipedia.org/wiki/Database_normalization) on Wikipedia, with an example for each normal form.
+- [A relational model of data for large shared data banks](https://dl.acm.org/doi/10.1145/362384.362685), E. F. Codd's 1970 paper that started it all.
 :::

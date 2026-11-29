@@ -168,6 +168,12 @@ Inheriting from `str` means `Status.done == "done"` is `True`, so comparisons wi
 > [!plain] In plain English
 > Path parameters identify **which** thing (`/tasks/7`). Query parameters adjust **how** you get things (`?status=done&limit=5`). A parameter with a default is optional.
 
+> [!whynot] Why not put filters in the URL path, like `/tasks/status/open/assignee/ana`?
+> Paths identify **resources**; query parameters **filter, sort and page** collections. Encoding filters in the path forces a fixed order, makes every filter mandatory (or multiplies routes), and clashes with real sub-resources. `/tasks?status=open&assignee=ana` lets clients combine any filters in any order, omit ones they don't need, and add new ones without breaking existing URLs, and it's what caches and API tools expect.
+
+> [!deep] How FastAPI turns a function signature into a parser
+> When you declare a route, FastAPI inspects the function's signature once, at startup: names that appear in the path become path parameters; simple types (`int`, `str`, `bool`, enums, lists with `Query`) not in the path become query parameters; Pydantic models become the JSON body; `Depends(...)` become dependencies. From that it builds a Pydantic model for validation and the OpenAPI schema for `/docs`. On each request it extracts the raw strings, validates and converts them all at once, and either calls your function with typed values or returns a 422 listing every problem. That's why `limit: int = 10` is all it takes to get parsing, validation and documentation.
+
 ## Common mistakes
 
 > [!mistake] Route order: `/tasks/stats` vs `/tasks/{task_id}`
@@ -409,6 +415,7 @@ def catalog(sort: Sort = Sort.price):
 id: fp-route-order
 level: 3
 title: Fix the route order
+debug: true
 mode: code
 lang: python
 file: main.py
@@ -512,7 +519,13 @@ level: 2
 title: Predict: bad type
 mode: answer
 ---
-Same route as above. What **status code** does `GET /double/twenty` return?
+```python
+@app.get("/double/{n}")
+def double(n: int):
+    return {"result": n * 2}
+```
+
+What **status code** does `GET /double/twenty` return?
 ---answer
 422
 ---solution
@@ -702,4 +715,9 @@ def get_task(task_id: Annotated[int, Path(ge=1)]):
         if task["id"] == task_id:
             return task
     return {"detail": "not found"}
+:::
+
+:::reading
+- [Path parameters](https://fastapi.tiangolo.com/tutorial/path-params/), [query parameters](https://fastapi.tiangolo.com/tutorial/query-params/) and [validations](https://fastapi.tiangolo.com/tutorial/query-params-str-validations/) in the FastAPI tutorial.
+- [URI syntax (RFC 3986)](https://www.rfc-editor.org/rfc/rfc3986.html): what's allowed in paths and query strings, and percent-encoding.
 :::

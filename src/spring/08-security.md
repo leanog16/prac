@@ -201,6 +201,12 @@ public AssignmentResponse pickUp(@RequestBody PickUpRequest req, @Authentication
 > [!plain] In plain English
 > Authentication answers "who are you?"; authorization answers "what may you do?". The filter chain handles both before your controller runs.
 
+> [!whynot] Why not write your own login check in a controller or interceptor?
+> Hand-rolled authentication usually misses something: timing-safe password comparison, hashing with a slow algorithm, session fixation, CSRF, security headers, consistent 401 versus 403 handling, or protecting a newly added endpoint. Spring Security handles those by default and puts every rule in one filter chain, applied before any controller runs, so a forgotten check fails closed rather than open. Customize it with a `SecurityFilterChain` bean instead of working around it.
+
+> [!deep] Password hashing: why bcrypt is slow on purpose
+> Passwords are stored as one-way hashes so a database leak doesn't reveal them. Fast hashes like SHA-256 are the wrong tool: a GPU can try billions per second against a stolen database. **bcrypt**, **scrypt** and **Argon2** are deliberately slow and take a **work factor** you can raise as hardware improves, and each hash includes a random **salt**, so identical passwords get different hashes and precomputed tables are useless. Spring's `DelegatingPasswordEncoder` stores the algorithm with each hash (`{bcrypt}$2a$10$…`), so you can move to a stronger algorithm later and upgrade hashes as users log in.
+
 :::quiz
 q: You add spring-boot-starter-security and nothing else. What happens to your endpoints?
 - nothing changes
@@ -692,4 +698,10 @@ public class AssignmentController {
         return assignments.pickUp(memberId, req.taskId());
     }
 }
+:::
+
+:::reading
+- [Spring Security reference: servlet architecture](https://docs.spring.io/spring-security/reference/servlet/architecture.html).
+- [Password storage](https://docs.spring.io/spring-security/reference/features/authentication/password-storage.html) and [OAuth 2.0 resource server](https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/index.html).
+- [OWASP password storage cheat sheet](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
 :::

@@ -151,6 +151,12 @@ Main.java:5: error: incompatible types: String cannot be converted to int
 
 The compiler tells you the **file**, the **line**, the **problem** and points at the spot. Fix the **first** error first: later errors are often caused by it.
 
+> [!whynot] Why not compare strings with `==`?
+> `==` on objects compares **references**: whether both variables point at the same object, not whether the text is equal. String literals are interned, so `"done" == "done"` happens to be true, which makes the bug pass simple tests; a string built at runtime (read from input, concatenated, returned from a method) is a different object and `==` returns false. Always use `a.equals(b)` (or `Objects.equals(a, b)` when either may be null).
+
+> [!deep] From .java to running code
+> `javac` compiles source into **bytecode** (`.class` files) for the Java Virtual Machine, not into machine code. When you run `java`, the JVM loads classes lazily as they're first used, **verifies** their bytecode (so malformed or malicious class files can't corrupt memory), and starts by **interpreting** it. The JIT compiler watches which methods run often and compiles those to optimized native code, using what it observed at runtime (which types actually appear, which branches are taken), and can undo an optimization if an assumption stops holding. That's why Java programs get faster after warming up, and why one `.class` file runs on any operating system with a JVM.
+
 :::quiz
 q: What does `javac Main.java` produce?
 - a native executable
@@ -389,4 +395,10 @@ public class Main {
         System.out.println(titles.length + " titles");
     }
 }
+:::
+
+:::reading
+- [The Java tutorials: language basics](https://docs.oracle.com/javase/tutorial/java/nutsandbolts/index.html).
+- [Learn Java](https://dev.java/learn/), the official modern Java learning path.
+- [The Java Language Specification](https://docs.oracle.com/javase/specs/), for when you need the exact rules.
 :::

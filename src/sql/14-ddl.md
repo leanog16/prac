@@ -187,6 +187,12 @@ The index on `product_id` makes "show all reviews for this product" fast. Every 
 > [!plain] In plain English
 > Constraints are rules the **database** enforces. Application code has bugs and there's often more than one app; a `CHECK` constraint can't be forgotten.
 
+> [!whynot] Why not index every column, just in case?
+> Every index is a separate B-tree that must be updated on every `INSERT`, on every `DELETE`, and on every `UPDATE` that touches its columns, and it takes disk and memory. Indexes that no query uses only slow writes down. Index for the queries you actually run: columns in frequent `WHERE`, `JOIN` and `ORDER BY` clauses, especially selective ones, and composite indexes in the order the queries filter. Foreign key columns usually deserve one (deletes on the parent table search them). Then check with `EXPLAIN QUERY PLAN` that the index is used.
+
+> [!deep] What an index looks like on disk
+> In SQLite, every table is itself a B-tree keyed by its `rowid` (or by the primary key, for `WITHOUT ROWID` tables), and each index is a separate B-tree holding the indexed columns plus the rowid, in sorted order. A lookup through an index walks the index tree to the matching entries, then looks each rowid up in the table's tree; if the index already contains every column the query needs, the second step is skipped: a **covering index**. A composite index on `(dept_id, salary)` is sorted by `dept_id`, then by `salary` within each department, which is why it helps `WHERE dept_id = ? ORDER BY salary` but not `WHERE salary > ?` on its own: the leftmost column must be constrained to use it efficiently.
+
 ## Common mistakes
 
 > [!mistake] Foreign keys that aren't enforced
@@ -438,4 +444,10 @@ Unassigned tasks must stay in the view, so join `members` with a LEFT JOIN.
 SELECT task_id, title, board, assignee, due_on FROM open_tasks WHERE due_on < '2026-11-20' ORDER BY task_id
 ---solution
 CREATE VIEW open_tasks AS SELECT t.task_id, t.title, b.name AS board, m.name AS assignee, t.due_on FROM tasks t JOIN boards b ON b.board_id = t.board_id LEFT JOIN members m ON m.member_id = t.assignee_id WHERE t.status <> 'done';
+:::
+
+:::reading
+- [CREATE TABLE](https://www.sqlite.org/lang_createtable.html) and [CREATE INDEX](https://www.sqlite.org/lang_createindex.html) in the SQLite documentation.
+- [EXPLAIN QUERY PLAN](https://www.sqlite.org/eqp.html) and [the SQLite query planner](https://www.sqlite.org/queryplanner.html).
+- [Use The Index, Luke](https://use-the-index-luke.com/), a free guide to SQL indexing for developers.
 :::

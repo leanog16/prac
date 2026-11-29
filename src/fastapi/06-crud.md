@@ -166,6 +166,12 @@ app.include_router(tasks.router)
 > [!plain] In plain English
 > CRUD = **C**reate (POST), **R**ead (GET), **U**pdate (PUT/PATCH), **D**elete (DELETE). Almost every API is mostly CRUD on a handful of resources.
 
+> [!whynot] Why not let the client choose the new task's id?
+> Client-chosen ids collide (two clients pick 43), can be guessed or abused to overwrite records, and leak your id scheme into every client. Let the server (or the database) assign ids on `POST` and return them with **201 Created** and a `Location` header. The exception is when clients must generate ids offline (mobile apps syncing later): then use UUIDs, which are practically collision-free, and treat a repeat as an idempotent retry.
+
+> [!deep] Routers are just route lists
+> An `APIRouter` collects path operations exactly like the app does. `app.include_router(router, prefix="/tasks", tags=["tasks"], dependencies=[…])` copies each of the router's routes into the app's route table with the prefix, tags and extra dependencies applied. There's no runtime nesting: when a request arrives, Starlette matches it against the flat, ordered list of routes, first match wins. That's why route order matters across routers too, and why a router-level dependency (like authentication) runs for every route included from it.
+
 ## Common mistakes
 
 > [!mistake] Using a list and its length as the id generator
@@ -563,7 +569,9 @@ level: 3
 title: Predict: a sequence of calls
 mode: answer
 ---
-Using the `todos` app from the lesson (ids start at 1), a fresh server receives: `POST /todos {"title": "a"}`, `POST /todos {"title": "b"}`, `DELETE /todos/1`, then `GET /todos`. What JSON does the last call return?
+A todo API stores todos in a dict. `TodoIn` has `title: str` and `done: bool = False`; `TodoOut` adds `id: int`; ids come from a counter that starts at 1 and goes up by one on every `POST`; and `GET /todos` returns the dict's values as `list[TodoOut]`.
+
+A fresh server receives: `POST /todos {"title": "a"}`, `POST /todos {"title": "b"}`, `DELETE /todos/1`, then `GET /todos`. What JSON does the last call return?
 ---answer
 [{"title": "b", "done": false, "id": 2}]
 ---answer
@@ -696,4 +704,9 @@ from routers import tasks
 
 app = FastAPI(title="Taskboard", version="0.2.0")
 app.include_router(tasks.router)
+:::
+
+:::reading
+- [Bigger applications: multiple files](https://fastapi.tiangolo.com/tutorial/bigger-applications/) in the FastAPI tutorial.
+- [Body: updates](https://fastapi.tiangolo.com/tutorial/body-updates/): PUT, PATCH and `exclude_unset`.
 :::

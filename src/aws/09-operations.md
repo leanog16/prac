@@ -207,6 +207,12 @@ With `var.env` set to `staging` or `prod`, the **same code** builds both environ
 > [!plain] In plain English
 > Infrastructure as code means your servers, networks and databases are described in files like application code. You can review changes, see history, and rebuild everything from scratch.
 
+> [!whynot] Why not click resources together in the console and document them?
+> Console-built infrastructure can't be reviewed, reproduced or rolled back: the documentation drifts from reality the first time someone fixes something in a hurry, and building a second environment means repeating every click perfectly. **Infrastructure as code** (CloudFormation, CDK, Terraform) makes the definition the documentation: changes go through pull requests, a plan or change set shows what will change before it happens, and staging and production come from the same code. Use the console to explore and to read, not to make lasting changes.
+
+> [!deep] How CloudFormation applies a change
+> CloudFormation compares your new template with the stack's current one and builds a **change set**: which resources will be added, modified or deleted, and for modifications whether the change happens in place or requires **replacement** (a new resource and deletion of the old one, which for a database means data loss unless protected). It then creates resources in dependency order, inferred from references like `!Ref` and `!GetAtt`, in parallel where possible. If any step fails, it rolls the whole stack back to the previous state. Deletion policies (`Retain`, `Snapshot`) and stack termination protection guard stateful resources from accidental deletion.
+
 :::quiz
 q: What's the default retention of a new CloudWatch log group?
 - 7 days
@@ -548,9 +554,15 @@ level: 2
 title: "Project 9c: the visibility timeout"
 mode: answer
 ---
-The notify Lambda has a timeout of **30** seconds. Using the 6× guideline, what `visibility_timeout_seconds` should the `task-events` queue have? (This is why the Terraform above says 180.)
+The `notify` Lambda is triggered by the `task-events` SQS queue and has a timeout of **30** seconds. AWS's guideline is to set the queue's visibility timeout to at least **6×** the function timeout. What number of seconds should `visibility_timeout_seconds` be?
 ---answer
 180
 ---solution
 180
+:::
+
+:::reading
+- [CloudWatch alarms](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/AlarmThatSendsEmail.html) and [Logs Insights query syntax](https://docs.aws.amazon.com/AmazonCloudWatch/latest/logs/CWL_QuerySyntax.html).
+- [CloudFormation: how it works](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/cloudformation-overview.html) and [change sets](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/using-cfn-updating-stacks-changesets.html).
+- [AWS CloudTrail user guide](https://docs.aws.amazon.com/awscloudtrail/latest/userguide/cloudtrail-user-guide.html).
 :::

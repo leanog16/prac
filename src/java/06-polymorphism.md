@@ -109,6 +109,12 @@ print(x);          // prints "item": overloads are picked by the STATIC type
 
 A subclass must work **anywhere its parent is expected**, without surprising the caller. Lesson 4's `Milestone.pickUp()` throwing `UnsupportedOperationException` violated that: code written against `WorkItem` reasonably expects `pickUp()` to work. The interface split in lesson 5 (`Assignable` only on things that can be taken) fixed it. When a subclass has to disable or weaken a parent's method, the hierarchy is wrong.
 
+> [!whynot] Why not a chain of `instanceof` checks?
+> `if (item instanceof Bug) … else if (item instanceof Feature) …` scattered through the code means adding a new type requires finding and editing every chain, and forgetting one fails silently. Putting the behaviour in the classes (`item.priorityScore()`) lets each type answer for itself, and the compiler ensures every class implements it. When the set of types is closed and the operation lives outside them, Java 21's **sealed** types with an exhaustive `switch` give the compiler the list, so a missing case is a compile error rather than a bug.
+
+> [!deep] Overloading is decided at compile time, overriding at runtime
+> Java picks which **overload** to call (methods with the same name and different parameter types) at compile time, from the **static** types of the arguments. It picks which **override** to run at runtime, from the **dynamic** type of the object the method is called on. So with `void show(Object o)` and `void show(String s)`, calling `show(x)` where `x` is declared `Object` but holds a String calls `show(Object)`. Mixing the two leads to some of Java's most confusing interview puzzles, and to real bugs in `equals(Task other)`, which overloads `equals(Object)` instead of overriding it (`@Override` would have caught that).
+
 :::quiz
 q: `WorkItem i = new Bug(...); i.describe();` — whose `describe()` runs?
 - WorkItem's, because of the variable type
@@ -364,4 +370,9 @@ public class StandupReport {
         return out;
     }
 }
+:::
+
+:::reading
+- [Polymorphism](https://docs.oracle.com/javase/tutorial/java/IandI/polymorphism.html) in the Java tutorials.
+- [Pattern matching for switch](https://openjdk.org/jeps/441) and [sealed classes](https://openjdk.org/jeps/409) JEPs.
 :::

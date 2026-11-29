@@ -138,6 +138,12 @@ CreditPolicy credits = new StandardCreditPolicy();
 
 Code that depends on `List` works with **any** list; code that depends on `ArrayList` is stuck with it. The same idea drives Spring's dependency injection: depend on the interface, receive an implementation.
 
+> [!whynot] Why not create an interface for every class, just in case?
+> An interface with exactly one implementation that will never have another (`TaskServiceImpl implements TaskService`) adds a file, an indirection and nothing else; mocking frameworks can mock classes directly. Introduce an interface when there's a real seam: several implementations (notification channels, storage backends), a boundary you want to keep independent (your domain versus a third-party library), or a dependency you need to fake in tests that can't easily be mocked otherwise.
+
+> [!deep] Default methods and the diamond problem
+> Before Java 8, interfaces couldn't contain code, so adding a method to a widely implemented interface broke every implementation. **Default methods** solve that (it's how `List` gained `sort` and `forEach`). They also reintroduce a form of the diamond problem: a class implementing two interfaces with the same default method must choose. The rules are: a method from a class (or superclass) always wins over an interface default; a more specific interface wins over the one it extends; otherwise the compiler forces the class to override it, and the override can call a particular parent with `InterfaceName.super.method()`.
+
 :::quiz
 q: What does marking `WorkItem` as `abstract` prevent?
 + creating `WorkItem` objects directly with `new`
@@ -273,6 +279,21 @@ lang: java
 file: Board.java
 ---
 Write `static void sortForDisplay(List<Task> tasks)` that sorts by assignee, then by points **highest first**, using `Comparator.comparing(Task::getAssignee).thenComparing(Task::getPoints, Comparator.reverseOrder())`.
+
+The `Task` class from the project already exists:
+
+```java
+public class Task {
+    public Task(String key, String title, String assignee, int points)
+    public String getKey()
+    public String getTitle()
+    public String getAssignee()
+    public int getPoints()
+    public boolean isAvailable()   // true until pickUp() is called
+    public void pickUp()           // makes it unavailable; throws IllegalStateException if already taken
+    public void putBack()          // makes it available again
+}
+```
 ---starter
 import java.util.Comparator;
 import java.util.List;
@@ -435,4 +456,9 @@ public class Task extends WorkItem implements Assignable, Comparable<Task> {
     @Override
     public int compareTo(Task other) { return getTitle().compareTo(other.getTitle()); }
 }
+:::
+
+:::reading
+- [Interfaces](https://docs.oracle.com/javase/tutorial/java/IandI/createinterface.html) and [abstract classes](https://docs.oracle.com/javase/tutorial/java/IandI/abstract.html) in the Java tutorials.
+- [Comparator](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/Comparator.html) API documentation.
 :::

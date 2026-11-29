@@ -237,6 +237,12 @@ Three things make this test good:
 > [!plain] In plain English
 > A mock is a stand-in object you program with answers ("when asked for member 1, return Ada"). It lets you test one class in isolation and check how it used its collaborators.
 
+> [!whynot] Why not test everything with `@SpringBootTest`?
+> Each `@SpringBootTest` starts the whole application context: every bean, the database connection, the web server if requested. That takes seconds, and every different combination of mocked beans or properties forces a **new** context. A suite of hundreds of them takes many minutes and gets skipped. Most logic is testable with plain unit tests in milliseconds; slices (`@WebMvcTest`, `@DataJpaTest`) load only the relevant layer. Save full-context tests for the critical end-to-end paths.
+
+> [!deep] The test context cache
+> Spring's TestContext framework caches application contexts across test classes in the same JVM, keyed by the context's configuration: the classes, profiles, properties, and any `@MockitoBean` replacements. Test classes with identical configuration reuse one context; any difference creates and keeps another one (up to a limit, then evicts the least recently used). That's why scattering different `@MockitoBean` sets across test classes slows a suite dramatically, and why `@DirtiesContext` (which throws a context away) should be rare. Shared base classes with a consistent configuration keep the number of contexts small.
+
 :::quiz
 q: What does `@WebMvcTest(ProductController.class)` load?
 + the MVC layer for that controller (plus advice, Jackson, filters), but not services or repositories
@@ -732,7 +738,7 @@ lang: java
 file: TaskControllerTest.java
 path: spring/src/test/java/dev/taskboard/TaskControllerTest.java
 ---
-Write a `@WebMvcTest(TaskController.class)` test class with `@MockitoBean TaskService tasks` and a test `missingBookIs404` that stubs `tasks.get(99L)` to throw `new TaskNotFoundException("Task 99 not found")` and expects `GET /api/tasks/99` to return **404**.
+Write a `@WebMvcTest(TaskController.class)` test class with `@MockitoBean TaskService tasks` and a test `missingTaskIs404` that stubs `tasks.get(99L)` to throw `new TaskNotFoundException("Task 99 not found")` and expects `GET /api/tasks/99` to return **404**.
 ---starter
 package dev.taskboard;
 
@@ -758,7 +764,7 @@ class TaskControllerTest {
 @MockitoBean\s*\n?\s*TaskService\s+tasks\s*;
 `@MockitoBean TaskService tasks;`
 ---rule
-@Test\s*\n\s*void\s+missingBookIs404\(\s*\)
+@Test\s*\n\s*void\s+missingTaskIs404\(\s*\)
 The test method
 ---rule
 when\(\s*tasks\.get\(\s*99L\s*\)\s*\)\.thenThrow\(\s*new\s+TaskNotFoundException\(\s*"Task 99 not found"\s*\)\s*\)
@@ -789,9 +795,15 @@ class TaskControllerTest {
     TaskService tasks;
 
     @Test
-    void missingBookIs404() throws Exception {
+    void missingTaskIs404() throws Exception {
         when(tasks.get(99L)).thenThrow(new TaskNotFoundException("Task 99 not found"));
         mvc.perform(get("/api/tasks/99")).andExpect(status().isNotFound());
     }
 }
+:::
+
+:::reading
+- [Testing Spring Boot applications](https://docs.spring.io/spring-boot/reference/testing/spring-boot-applications.html), including test slices.
+- [Context caching](https://docs.spring.io/spring-framework/reference/testing/testcontext-framework/ctx-management/caching.html) in the Spring Framework reference.
+- [Testcontainers for Java](https://java.testcontainers.org/) and [Spring Boot testcontainers support](https://docs.spring.io/spring-boot/reference/testing/testcontainers.html).
 :::

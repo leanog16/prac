@@ -137,6 +137,12 @@ FROM python:3.12-slim@sha256:<digest>
 
 `registry/namespace/name:tag`, e.g. `ghcr.io/acme/taskboard:1.4.2`. Without a registry part, Docker assumes Docker Hub. You'll tag Taskboard with both a version and the git commit, so every deployment is traceable.
 
+> [!whynot] Why not use `alpine` for every image because it's smallest?
+> Alpine uses **musl** libc instead of glibc. Many Python and Node packages ship prebuilt wheels only for glibc, so on Alpine they compile from source (slow builds, needing compilers in the image) or behave subtly differently (DNS resolution, locale handling, memory allocation performance). A `-slim` Debian-based image is often only tens of megabytes bigger and avoids all of that. Alpine is excellent for static binaries and tools; distroless images are an even smaller option when you don't need a shell. Measure your actual image, rather than choosing by the base's size.
+
+> [!deep] How layers are stored and shared
+> An image is a **manifest** listing a config (the default command, environment, history) and an ordered list of **layers**, each a compressed tarball identified by the SHA-256 digest of its content. Because layers are content-addressed, two images built on `python:3.12-slim` share those base layers on disk and in the registry, and a pull only downloads layers you don't already have. At runtime, **overlayfs** stacks the read-only layers and adds a thin writable layer on top: reading a file finds the topmost copy; modifying one copies it up into the writable layer first (copy-on-write); deleting one adds a "whiteout" marker. That's why deleting a file in a later layer never makes an image smaller.
+
 ## Common mistakes
 
 > [!mistake] Deleting an image a container still uses
@@ -358,4 +364,10 @@ Taskboard depends on several libraries that ship pre-built Linux wheels for glib
 python:3.12-slim
 ---solution
 python:3.12-slim
+:::
+
+:::reading
+- [Understanding image layers](https://docs.docker.com/get-started/docker-concepts/building-images/understanding-image-layers/) in the Docker docs.
+- [OverlayFS storage driver](https://docs.docker.com/engine/storage/drivers/overlayfs-driver/): how layers are stacked on disk.
+- [OCI image specification](https://github.com/opencontainers/image-spec/blob/main/spec.md): manifests, configs and layers.
 :::

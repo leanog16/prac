@@ -96,6 +96,12 @@ Divide the peak load by what one server handles **safely** (well below its maxim
 
 Estimates catch impossible designs early: "each board load does 5 database queries" × 30,000/s = 150,000 queries/s on one database: far too many → you need a cache or replicas. "Write an activity row for every board view": 10⁹ rows a day is about 365 billion rows a year → you need a different storage approach for analytics (lesson 7).
 
+> [!whynot] Why not skip estimation and just say "it scales"?
+> Without numbers, every design choice is a guess: you can't tell whether one database is plenty or hopeless, whether a cache fits in memory, or whether bandwidth costs will dominate. Two minutes of arithmetic (requests per second at peak, storage per year, working-set size) tells you which parts of the design need attention and which don't, and interviewers look for it explicitly. Round aggressively: the goal is the order of magnitude, not the digits.
+
+> [!deep] Where the latency numbers come from
+> The famous "latency numbers every programmer should know" list (popularized by Jeff Dean and Peter Norvig) captures orders of magnitude that still hold: an L1 cache reference is about a nanosecond, main memory about 100 ns, a random SSD read on the order of 100 µs, a round trip within a data centre around half a millisecond, and a transatlantic round trip about 80 ms or more, bounded by the speed of light in fibre. Hardware keeps improving the middle of the list, but the ratios explain most architecture: memory is about 1,000 times faster than SSD for random access, and network distance between regions can never get fast. Caching and data locality exist because of these gaps.
+
 :::quiz
 q: About how many requests per second is 1 billion requests per day?
 - 1,200
@@ -106,7 +112,7 @@ why: 10⁹ / ~10⁵ seconds ≈ 10⁴.
 :::
 
 :::quiz
-q: Which is fastest?
+q: Which of these operations takes the least time?
 + reading from main memory
 - an SSD random read
 - a round trip within a data center
@@ -224,4 +230,9 @@ Taskboard wants to cache the hottest 20% of the **5 million** boards opened per 
 20
 ---explain
 0.2 × 5 × 10⁶ = 10⁶ boards × 2 × 10⁴ B = 2 × 10¹⁰ B = 20 GB.
+:::
+
+:::reading
+- [Latency numbers every programmer should know](https://colin-scott.github.io/personal_website/research/interactive_latency.html), an interactive version by year.
+- Jeff Dean's [Building software systems at Google and lessons learned](https://static.googleusercontent.com/media/research.google.com/en//people/jeff/Stanford-DL-Nov-2010.pdf), the talk that popularized back-of-the-envelope estimates.
 :::

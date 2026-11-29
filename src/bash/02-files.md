@@ -147,6 +147,12 @@ Notice `cp logs/*.log logwatch/samples/`: the trailing `/` makes it obvious the 
 - Before `rm -r something`, run `ls something` first and read what you're about to delete.
 - Work on **copies** of important data (like we just did with the logs).
 
+> [!whynot] Why not `rm -rf` and move on?
+> `rm` doesn't use a trash can: deleted is gone. `-r` recurses into everything below, and `-f` suppresses the prompts and errors that would have warned you. One stray space (`rm -rf / tmp/build` instead of `rm -rf /tmp/build`) or an empty variable (`rm -rf "$DIR/"*` with `DIR` unset) has wiped many machines. Habits that help: `ls` the same pattern first, use `rm -ri` when unsure, quote variables and use `${DIR:?}` so an empty one aborts, and prefer moving things to a scratch directory when cleaning up by hand.
+
+> [!deep] What `mv` and `rm` really do
+> A directory is a table mapping names to **inodes**, and the inode holds the file's metadata and the location of its data. `mv` within the same filesystem just edits directory entries: renaming a 10 GB file is instant, because no data moves. Across filesystems it has to copy and then delete. `rm` removes a name (it calls `unlink`); the data is freed only when the inode has no names left **and** no process has it open. That's why deleting a log a process is still writing doesn't free space until the process closes it, and why hard links (`ln`) are two names for the same inode.
+
 ## Common mistakes
 
 > [!mistake] `rm -rf` with a variable that's empty
@@ -395,4 +401,9 @@ ls logwatch logwatch/samples
 ---solution
 mv logwatch/samples/cron.log logwatch/samples/cron.log.old
 touch logwatch/README
+:::
+
+:::reading
+- [GNU Coreutils manual](https://www.gnu.org/software/coreutils/manual/coreutils.html): `cp`, `mv`, `rm`, `mkdir` and every option.
+- [Brace expansion](https://www.gnu.org/software/bash/manual/bash.html#Brace-Expansion) in the Bash manual.
 :::

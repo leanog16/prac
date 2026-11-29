@@ -168,6 +168,12 @@ What improved:
 
 `${VAR:-default}` is useful for optional settings from the environment: `LEVEL=WARN ./logwatch.sh`.
 
+> [!whynot] Why not put secrets in environment variables and forget about it?
+> Environment variables are better than secrets hard-coded in scripts, but they leak more than people expect: every child process inherits them, they appear in `/proc/<pid>/environ` (readable by the same user), crash reports and debug pages often dump the whole environment, and `set -x` prints expanded commands. For anything sensitive, prefer reading a file with restricted permissions or a secrets manager at the moment you need it, avoid `set -x` around secrets, and never echo them into logs.
+
+> [!deep] Shell variables versus environment variables
+> A shell variable lives only inside the current shell. `export` marks it for the **environment**: a list of `NAME=value` strings the shell copies into every program it starts (through the `execve` system call). Children get a copy, so nothing a child does can change the parent's variables, which is why a script can't change your interactive shell's directory or variables unless you `source` it (run it in the current shell). `VAR=value command` sets a variable in the environment of that one command only.
+
 ## Common mistakes
 
 > [!mistake] Spaces around `=`
@@ -418,4 +424,31 @@ args:
 #!/bin/bash
 level="${LEVEL:-ERROR}"
 echo "$level: $(grep -c "$level" logs/app.log)"
+:::
+
+:::exercise
+id: var-debug-spaces
+level: 1
+title: "Debug: command not found"
+debug: true
+---
+This should print `hello, world`, but bash complains `greeting: command not found` and prints only `, world`. Fix the assignment.
+---starter
+greeting = "hello"
+echo "$greeting, world"
+---hint
+How does bash read a line that starts with a word followed by a space?
+---solution
+greeting="hello"
+echo "$greeting, world"
+---explain
+With spaces, bash parses `greeting = "hello"` as the command `greeting` with two arguments, `=` and `hello`. An assignment must be one word: no spaces around `=`. The variable was never set, so `$greeting` expanded to nothing.
+---mistake
+\w\s+=|=\s+["'$\w]
+No spaces around `=` in an assignment: `name=value`.
+:::
+
+:::reading
+- [Shell parameters](https://www.gnu.org/software/bash/manual/bash.html#Shell-Parameters) and [shell parameter expansion](https://www.gnu.org/software/bash/manual/bash.html#Shell-Parameter-Expansion) in the Bash manual.
+- [BashGuide: parameters](https://mywiki.wooledge.org/BashGuide/Parameters) on the Wooledge wiki.
 :::

@@ -209,7 +209,7 @@ public AssignmentResponse pickUp(long memberId, long taskId) {
     Task task = tasks.findById(taskId).orElseThrow(() -> new TaskNotFoundException("Task " + taskId + " not found"));
 
     if (!task.isAvailable()) throw new TaskTakenException(taskId);
-    if (assignments.countByMemberIdAndReturnedOnIsNull(memberId) >= policy.maxTasks()) throw new WorkloadLimitException(memberId);
+    if (assignments.countByMemberIdAndCompletedOnIsNull(memberId) >= policy.maxTasks()) throw new WorkloadLimitException(memberId);
 
     LocalDate today = LocalDate.now(clock);
     Assignment assignment = assignments.save(new Assignment(member, task, today, today.plusDays(policy.targetDays())));
@@ -222,6 +222,12 @@ Every rule violation throws an unchecked exception, so the whole transaction rol
 
 > [!plain] In plain English
 > `@Transactional` says "everything in this method succeeds together or not at all". Inside it, changing a loaded entity is enough: JPA notices and saves it when the method finishes.
+
+> [!whynot] Why not make every relationship `FetchType.EAGER` to avoid lazy-loading errors?
+> Eager fetching loads the related data on **every** query of the entity, whether or not you need it, and with collections it can multiply rows or trigger extra queries everywhere (eager N+1). It also can't be turned off per query. Keep associations lazy (the default for `@OneToMany`, and make `@ManyToOne` lazy too), and fetch what each use case needs explicitly with `join fetch`, an `@EntityGraph`, or a DTO projection. `LazyInitializationException` is a signal to fetch deliberately, not to make everything eager.
+
+> [!deep] How lazy loading works
+> A lazy `@ManyToOne` is filled with a **proxy**: a generated subclass of the target entity that holds only the id. Calling any getter other than the id triggers a query, which needs an open persistence context; after the transaction ends, it throws `LazyInitializationException`. Lazy collections are wrapped in Hibernate's `PersistentBag`/`PersistentSet`, which load on first access. Spring Boot's `spring.jpa.open-in-view=true` default keeps the persistence context open for the whole web request so lazy loading "works" in controllers and JSON serialization, which hides N+1 queries and holds a database connection longer; most teams turn it off and fetch explicitly in the service layer.
 
 ## Common mistakes
 
@@ -833,7 +839,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
-    long countByMemberIdAndReturnedOnIsNull(long memberId);
+    long countByMemberIdAndCompletedOnIsNull(long memberId);
 }
 ---rule
 @Query\(\s*"select l from Assignment l join fetch l\.member join fetch l\.task where l\.completedOn is null and l\.dueOn < :today"\s*\)
@@ -851,9 +857,15 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
-    long countByMemberIdAndReturnedOnIsNull(long memberId);
+    long countByMemberIdAndCompletedOnIsNull(long memberId);
 
     @Query("select l from Assignment l join fetch l.member join fetch l.task where l.completedOn is null and l.dueOn < :today")
     List<Assignment> findOverdue(@Param("today") LocalDate today);
 }
+:::
+
+:::reading
+- [Hibernate user guide: associations and fetching](https://docs.jboss.org/hibernate/orm/current/userguide/html_single/Hibernate_User_Guide.html#fetching).
+- [Transaction management](https://docs.spring.io/spring-framework/reference/data-access/transaction.html) in the Spring Framework reference, including propagation.
+- [The best way to map a @OneToMany relationship](https://vladmihalcea.com/the-best-way-to-map-a-onetomany-association-with-jpa-and-hibernate/), Vlad Mihalcea.
 :::

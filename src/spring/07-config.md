@@ -240,6 +240,12 @@ spring:
 > [!plain] In plain English
 > Code says **what** to do; configuration says **with which values**. Values that differ between environments or change over time belong in configuration.
 
+> [!whynot] Why not `@Value` everywhere?
+> `@Value("${taskboard.max-tasks}")` is fine for one or two values, but scattered across classes the property names are untyped strings repeated in many places, typos fail only at runtime, and there's no single place that documents the configuration. A `@ConfigurationProperties` record groups related settings, binds them with type conversion (durations like `30s`, sizes like `10MB`), can be validated at startup with `@Validated`, and gets IDE autocompletion via the configuration processor.
+
+> [!deep] Relaxed binding and the property source order
+> Spring Boot collects properties from an ordered list of **property sources** (command-line arguments, `SPRING_APPLICATION_JSON`, OS environment variables, profile-specific files, `application.yml`, defaults…) and the first one that defines a key wins. **Relaxed binding** maps different spellings to the same property: `taskboard.max-tasks` in YAML, `TASKBOARD_MAXTASKS` or `TASKBOARD_MAX_TASKS` as an environment variable, `--taskboard.max-tasks` on the command line. That's what lets containers override any setting with an environment variable. `/actuator/env` (secured!) shows each property's value and which source it came from.
+
 ## Common mistakes
 
 > [!mistake] Profile-specific secrets in Git
@@ -460,7 +466,7 @@ id: sc-run-profile
 level: 2
 title: Run with a profile
 ---
-Build `~/spring-app` quietly and start the jar (output discarded) with the **prod** profile active via an environment variable, then print `GET /api/status`.
+Build `~/spring-app` quietly and start the jar (output discarded) with the **prod** profile active via an environment variable, then print `GET /api/status`. (The built jar is `spring-app/target/demo-0.0.1-SNAPSHOT.jar`.)
 ---solution
 cd spring-app
 ./mvnw -q package
@@ -703,4 +709,10 @@ For the holiday period, the team wants `taskboard.assignments.days` set to 28 in
 TASKBOARD_ASSIGNMENTS_DAYS=28
 ---solution
 TASKBOARD_ASSIGNMENTS_DAYS=28
+:::
+
+:::reading
+- [Externalized configuration](https://docs.spring.io/spring-boot/reference/features/external-config.html), including the full precedence order.
+- [Profiles](https://docs.spring.io/spring-boot/reference/features/profiles.html) and [logging](https://docs.spring.io/spring-boot/reference/features/logging.html).
+- [Task execution and scheduling](https://docs.spring.io/spring-boot/reference/features/task-execution-and-scheduling.html) and [caching](https://docs.spring.io/spring-boot/reference/io/caching.html).
 :::

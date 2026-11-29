@@ -110,6 +110,12 @@ Physics: a round trip from Sydney to Virginia is ~200 ms, so a Sydney team loadi
 
 Multi-region is expensive and complex; do it when latency or availability requirements demand it, not by default.
 
+> [!whynot] Why not keep user sessions in the app server's memory with sticky sessions?
+> Sticky sessions (the load balancer always sends a user to the same server) let you keep sessions in memory, but every deploy, crash or scale-in logs those users out, load spreads unevenly, and you can't freely add or remove servers. Storing sessions in a shared store (Redis, a database) or in signed cookies makes every server interchangeable, which is what lets autoscaling, rolling deploys and failover work without users noticing.
+
+> [!deep] Layer 4 versus layer 7 load balancing
+> A **layer 4** load balancer (AWS NLB, IPVS) works on TCP or UDP connections: it picks a backend per connection from addresses and ports, without reading the content, so it's extremely fast, handles millions of connections and preserves client IPs, but can't route by URL or retry a failed HTTP request. A **layer 7** load balancer (AWS ALB, nginx, Envoy) terminates HTTP: it can route by host and path, add headers, retry idempotent requests, do health checks against an endpoint, and terminate TLS, at the cost of more work per request. Algorithms range from round robin to least-outstanding-requests, and "power of two random choices" (pick two backends at random, use the less loaded) gets most of the benefit of perfect balancing with almost no coordination.
+
 :::quiz
 q: What makes an app server "stateless"?
 + it keeps no per-user data between requests, so any instance can serve any request
@@ -202,7 +208,7 @@ lang: python
 file: health.py
 path: docs/design/health.py
 ---
-Write the health endpoint from the lesson: `@app.get("/health")` on a function `health()` that raises `HTTPException(status_code=503)` when `db.ping()` returns false, and otherwise returns `{"status": "ok"}`.
+Write the health endpoint a load balancer polls: `@app.get("/health")` on a function `health()` that raises `HTTPException(status_code=503)` when `db.ping()` returns false, and otherwise returns `{"status": "ok"}`.
 ---starter
 from fastapi import FastAPI, HTTPException
 
@@ -255,4 +261,9 @@ a pub/sub channel
 a pub/sub channel per board
 ---explain
 Server 3 publishes to `board:12`; every server with a viewer of board 12 is subscribed and pushes the change down its connections.
+:::
+
+:::reading
+- [Load balancing at the frontend](https://sre.google/sre-book/load-balancing-frontend/) and [in the datacenter](https://sre.google/sre-book/load-balancing-datacenter/), Google SRE book.
+- [The twelve-factor app](https://12factor.net/), especially processes and disposability.
 :::

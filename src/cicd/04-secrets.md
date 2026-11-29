@@ -173,6 +173,12 @@ A job that targets `production` gets an environment-based subject, even if it or
 > [!plain] In plain English
 > Instead of giving GitHub a permanent AWS password, AWS agrees to trust short-lived ID cards that GitHub issues to specific workflows, and only hands out temporary credentials to the ones it recognizes.
 
+> [!whynot] Why not trust that secret masking hides secrets in logs?
+> Masking replaces exact occurrences of a secret's value in log output, but a transformed secret (base64-encoded, split across lines, URL-encoded, or printed character by character) isn't recognized and appears in clear text. Masking also does nothing for secrets written into artifacts, caches or images, or sent to a third-party service by a compromised action. Treat masking as a last line of defence: don't print secrets at all, pass them through environment variables to the one step that needs them, and prefer short-lived OIDC credentials to stored ones.
+
+> [!deep] How OIDC federation works
+> With `permissions: id-token: write`, a job can ask GitHub's OIDC provider for a **JSON Web Token** signed by GitHub. Its claims describe the run: `repo`, `ref`, `environment`, `workflow`, and a `sub` like `repo:acme/taskboard:environment:production`. The job sends this token to the cloud (AWS STS `AssumeRoleWithWebIdentity`), which verifies the signature against GitHub's published keys and checks the role's **trust policy** conditions, for example that `sub` matches your repository and environment. If they match, it returns temporary credentials valid for about an hour. No secret is stored anywhere, and a token from a fork or another repository is rejected by the trust policy.
+
 :::quiz
 q: A pull request comes from a fork. Which secrets can its `pull_request` workflow read?
 + none; and its GITHUB_TOKEN is read-only
@@ -271,6 +277,7 @@ jobs:
 id: gs-injection
 level: 3
 title: Fix the injection
+debug: true
 mode: code
 lang: yaml
 file: .github/workflows/greet.yml
@@ -622,4 +629,10 @@ jobs:
           role-to-assume: arn:aws:iam::123456789012:role/taskboard-deploy-staging
           aws-region: eu-west-1
       - run: aws sts get-caller-identity
+:::
+
+:::reading
+- [Security hardening for GitHub Actions](https://docs.github.com/en/actions/security-for-github-actions/security-guides/security-hardening-for-github-actions), including script injection.
+- [About security hardening with OpenID Connect](https://docs.github.com/en/actions/security-for-github-actions/security-hardening-your-deployments/about-security-hardening-with-openid-connect) and [configuring OIDC in AWS](https://docs.github.com/en/actions/security-for-github-actions/security-hardening-your-deployments/configuring-openid-connect-in-amazon-web-services).
+- [Keeping your GitHub Actions and workflows secure: preventing pwn requests](https://securitylab.github.com/resources/github-actions-preventing-pwn-requests/), GitHub Security Lab.
 :::

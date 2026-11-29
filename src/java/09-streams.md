@@ -91,6 +91,12 @@ Streams shine for **transform/filter/aggregate** questions. Plain loops are clea
 > [!mistake] Side effects inside streams
 > `stream().forEach(b -> list.add(b))` or modifying shared state in `map` defeats the purpose and breaks with parallel streams. Collect results with `toList()` or a collector instead.
 
+> [!whynot] Why not `parallelStream()` to make it faster?
+> Parallel streams split the work across the common fork-join pool, which only pays off for large data and CPU-heavy, independent operations. For small collections, the splitting and merging overhead makes it slower; operations with side effects or shared state become race conditions; and blocking I/O inside a parallel stream starves every other parallel task in the JVM, because they share the same pool. Measure before parallelizing, and prefer explicit executors for I/O-bound concurrency.
+
+> [!deep] Streams are lazy and fused
+> A stream pipeline does nothing until a **terminal** operation (`collect`, `forEach`, `count`…) runs. Then each element flows through the whole chain of intermediate operations one at a time, rather than building an intermediate list after each `filter` and `map`. That's why `findFirst()` after a `filter` stops as soon as one element passes, and why a `peek` with no terminal operation prints nothing. Stateful operations like `sorted` and `distinct` are the exception: `sorted` has to see every element before it can emit the first one.
+
 :::quiz
 q: What does `tasks.stream().filter(...).map(...)` do without a terminal operation?
 + nothing yet: intermediate operations are lazy
@@ -136,6 +142,21 @@ lang: java
 file: Reports.java
 ---
 Write `static List<String> availableTitles(List<Task> tasks)` returning the titles of available tasks, sorted alphabetically, using a stream with `filter(Task::isAvailable)`, `map(Task::getTitle)`, `sorted()` and `toList()`.
+
+The `Task` class from the project already exists:
+
+```java
+public class Task {
+    public Task(String key, String title, String assignee, int points)
+    public String getKey()
+    public String getTitle()
+    public String getAssignee()
+    public int getPoints()
+    public boolean isAvailable()   // true until pickUp() is called
+    public void pickUp()           // makes it unavailable; throws IllegalStateException if already taken
+    public void putBack()          // makes it available again
+}
+```
 ---starter
 import java.util.List;
 
@@ -185,6 +206,21 @@ lang: java
 file: Reports.java
 ---
 Write `static Map<String, Long> countByAssignee(List<Task> tasks)` using `Collectors.groupingBy(Task::getAssignee, Collectors.counting())`.
+
+The `Task` class from the project already exists:
+
+```java
+public class Task {
+    public Task(String key, String title, String assignee, int points)
+    public String getKey()
+    public String getTitle()
+    public String getAssignee()
+    public int getPoints()
+    public boolean isAvailable()   // true until pickUp() is called
+    public void pickUp()           // makes it unavailable; throws IllegalStateException if already taken
+    public void putBack()          // makes it available again
+}
+```
 ---starter
 import java.util.List;
 import java.util.Map;
@@ -219,6 +255,21 @@ lang: java
 file: Board.java
 ---
 Write `static String titleOrNone(List<Task> tasks, String key)` that finds the first task with that key (`filter(b -> b.getKey().equals(key)).findFirst()`), and returns its title, or `"(not in board)"` using `map` and `orElse`.
+
+The `Task` class from the project already exists:
+
+```java
+public class Task {
+    public Task(String key, String title, String assignee, int points)
+    public String getKey()
+    public String getTitle()
+    public String getAssignee()
+    public int getPoints()
+    public boolean isAvailable()   // true until pickUp() is called
+    public void pickUp()           // makes it unavailable; throws IllegalStateException if already taken
+    public void putBack()          // makes it available again
+}
+```
 ---starter
 import java.util.List;
 
@@ -399,4 +450,10 @@ public class AssignmentReports {
                                 BigDecimal::add)));
     }
 }
+:::
+
+:::reading
+- [The Stream API](https://dev.java/learn/api/streams/) on dev.java.
+- [java.util.stream package documentation](https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/stream/package-summary.html), on laziness, statelessness and side effects.
+- [Lambda expressions](https://docs.oracle.com/javase/tutorial/java/javaOO/lambdaexpressions.html).
 :::

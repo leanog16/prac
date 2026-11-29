@@ -3,6 +3,7 @@ id: aws-databases
 title: RDS, Aurora & DynamoDB
 summary: Managed relational databases with RDS and Aurora, Multi-AZ vs read replicas, backups and point-in-time restore, credentials in Secrets Manager, connection pooling with RDS Proxy; DynamoDB tables, partition and sort keys, access-pattern-first design, queries vs scans, GSIs, capacity modes, conditional writes and TTL; and ElastiCache.
 minutes: 45
+requires: aws-vpc, sql-ddl
 ---
 > [!project] Taskboard, step 6: a managed PostgreSQL
 > Taskboard's data moves to Amazon RDS for PostgreSQL: Multi-AZ, encrypted, in the isolated subnets, with its password in Secrets Manager. You'll also see when DynamoDB would be the better fit, using Taskboard's activity feed.
@@ -198,6 +199,12 @@ Tasks themselves stay in PostgreSQL: they're relational (users, comments, attach
 
 > [!plain] In plain English
 > RDS is PostgreSQL that AWS operates for you: backups, patches, failover. DynamoDB is a different kind of database: blazing fast for questions you planned for, awkward for ones you didn't.
+
+> [!whynot] Why not run PostgreSQL yourself on an EC2 instance to save money?
+> You can, and the instance is cheaper than the RDS equivalent. But you then own backups and testing restores, point-in-time recovery, patching, failover to a standby, monitoring, storage growth and encryption. RDS does those with a few settings, and a missed backup or a failed manual failover costs far more than the price difference. Self-managing makes sense when you need extensions or configuration RDS doesn't allow, or at a scale where a dedicated database team pays for itself.
+
+> [!deep] How Multi-AZ and Aurora store data
+> **RDS Multi-AZ** keeps a standby instance in another AZ and replicates every write to it **synchronously** at the storage level; a write is acknowledged only when both copies have it, so failover (a DNS change to the standby, typically within a minute or two) loses no committed data. The standby serves no reads. **Aurora** separates compute from storage: the database engine sends only redo log records to a distributed storage layer that keeps six copies across three AZs and needs four of them to acknowledge a write. Read replicas share the same storage, so they lag by milliseconds rather than seconds, and a failover promotes a replica without copying data.
 
 :::quiz
 q: What does RDS Multi-AZ primarily give you?
@@ -610,4 +617,10 @@ def latest_events(board_id: str, limit: int = 20):
         Limit=limit,
     )
     return resp["Items"]
+:::
+
+:::reading
+- [Multi-AZ deployments](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/Concepts.MultiAZ.html) and [backups](https://docs.aws.amazon.com/AmazonRDS/latest/UserGuide/USER_WorkingWithAutomatedBackups.html) in the RDS user guide.
+- [DynamoDB: best practices for designing partition keys](https://docs.aws.amazon.com/amazondynamodb/latest/developerguide/bp-partition-key-design.html).
+- [Amazon Aurora: design considerations for high throughput cloud-native relational databases](https://www.amazon.science/publications/amazon-aurora-design-considerations-for-high-throughput-cloud-native-relational-databases) (SIGMOD 2017).
 :::

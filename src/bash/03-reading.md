@@ -151,6 +151,12 @@ Now describe one line of `access.log` in words. This "line format" is what every
 
 On a real server, `tail -f /var/log/app.log` keeps the file open and prints new lines as they're written. It's the first thing people run during an incident. `tail -n +2 file` (with a plus) means "from line 2 on", which is handy for skipping a CSV header.
 
+> [!whynot] Why not open big logs in a text editor?
+> Editors load the whole file into memory and build an editing buffer; a 5 GB log can freeze them or the machine. `less` reads only the part you're looking at and searches by streaming, and `head`, `tail` and `grep` read once from start to finish without keeping it all. They also work over SSH on a server with no editor installed, and their output can be piped into the next command.
+
+> [!deep] How `tail -f` follows a file
+> `tail -f` prints the end of the file, then waits and reads whatever gets appended, using the kernel's file-change notifications (inotify on Linux) or periodic polling. It follows the open **file**, not the name: when a log rotation renames `app.log` to `app.log.1` and starts a new `app.log`, plain `-f` keeps watching the old, renamed file. `tail -F` (capital F) follows the **name** instead, noticing the new file and reopening it, which is what you want for rotated logs.
+
 ## Common mistakes
 
 > [!mistake] `cat file | head`
@@ -341,4 +347,9 @@ Show the **last 5** lines of `logs/app.log`, numbered with line numbers **from t
 Number first with `cat -n`, then take the tail.
 ---solution
 cat -n logs/app.log | tail -n 5
+:::
+
+:::reading
+- [head, tail, wc and cat](https://www.gnu.org/software/coreutils/manual/coreutils.html#Output-of-entire-files) in the Coreutils manual.
+- [less](https://man7.org/linux/man-pages/man1/less.1.html) manual page: searching, following and jumping inside a file.
 :::

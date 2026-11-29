@@ -223,6 +223,12 @@ When a step fails, click it in the Actions tab: the log shows the exact command 
 > [!plain] In plain English
 > A workflow file says: "when THIS happens, on a fresh machine, run THESE commands". Nothing more magical than that.
 
+> [!whynot] Why not run every job on every push?
+> Running the full pipeline on every push to every branch, including docs-only changes, burns runner minutes and makes developers wait for checks that can't fail. Use `paths`/`paths-ignore` filters for jobs that only matter for some files, run expensive jobs (full end-to-end, multi-platform builds) on pull requests and main rather than every branch push, and cancel superseded runs with `concurrency`. Required checks must still run whenever they're needed to merge, so filter at the job level with care.
+
+> [!deep] What happens when a workflow runs
+> When an event matches a workflow's `on:` triggers, GitHub evaluates the workflow file **from the commit that triggered it** (for `pull_request`, the merge commit of the PR), creates a run, and queues each job whose `needs` are satisfied. Each job gets a **fresh runner**: a new virtual machine for GitHub-hosted runners (Ubuntu, Windows or macOS images with common tools preinstalled), which is discarded afterwards, so nothing persists between jobs except what you pass explicitly (artifacts, outputs, caches). Steps in a job share that machine's filesystem; `uses:` steps download the action at the referenced version and run it as JavaScript, a container, or composite steps.
+
 ## Common mistakes
 
 > [!mistake] Workflows in the wrong folder
@@ -733,4 +739,10 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt
       - run: pytest -q
+:::
+
+:::reading
+- [Understanding GitHub Actions](https://docs.github.com/en/actions/about-github-actions/understanding-github-actions) and [workflow syntax](https://docs.github.com/en/actions/writing-workflows/workflow-syntax-for-github-actions).
+- [Events that trigger workflows](https://docs.github.com/en/actions/writing-workflows/choosing-when-your-workflow-runs/events-that-trigger-workflows).
+- [Contexts](https://docs.github.com/en/actions/writing-workflows/choosing-what-your-workflow-does/accessing-contextual-information-about-workflow-runs) and [expressions](https://docs.github.com/en/actions/writing-workflows/choosing-what-your-workflow-does/evaluate-expressions-in-workflows-and-actions).
 :::

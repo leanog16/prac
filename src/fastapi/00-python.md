@@ -255,6 +255,12 @@ FastAPI records "for `GET /tasks`, call `list_tasks`". You won't need to write d
 > [!plain] In plain English
 > Python code is indented blocks of statements. Data lives in variables, lists (`[ ]`), dicts (`{ }` of key: value) and objects of classes. Type hints after a colon describe what a value should be, and FastAPI uses them to check incoming data.
 
+> [!whynot] Why not skip type hints? Python ignores them anyway.
+> At runtime Python mostly does ignore them, but FastAPI and Pydantic **read** them: a parameter annotated `int` is parsed and validated as an integer, a `TaskCreate` annotation becomes a request body schema, and the docs page is generated from them. Beyond FastAPI, hints let your editor autocomplete and catch mistakes, and a type checker (mypy, pyright) finds whole classes of bugs before the code runs. In this track, type hints are part of the program, not decoration.
+
+> [!deep] Names, objects and references
+> A Python variable is a **name** bound to an object, not a box holding a value. `b = a` makes a second name for the **same** object, so with a list, `b.append(4)` changes what `a` shows too, while with an int (immutable), "changing" `b` just rebinds it to a different object. Function arguments work the same way: the function gets a reference to the caller's object. That explains the famous trap `def add(item, items=[])`: the default list is created **once**, when the function is defined, and shared by every call. Use `items=None` and create a new list inside.
+
 ## Common mistakes
 
 > [!mistake] Forgetting the colon or the indentation
@@ -594,4 +600,10 @@ max\(\s*\(\s*(\w+)\[\s*["']id["']\s*\]\s+for\s+\1\s+in\s+tasks\s*\)\s*,\s*defaul
 ---solution
 def next_id(tasks: list[dict]) -> int:
     return max((t["id"] for t in tasks), default=0) + 1
+:::
+
+:::reading
+- [The Python tutorial](https://docs.python.org/3/tutorial/index.html), especially sections 3 to 9.
+- [Type hints cheat sheet](https://mypy.readthedocs.io/en/stable/cheat_sheet_py3.html) from the mypy docs.
+- [Python types intro](https://fastapi.tiangolo.com/python-types/) in the FastAPI docs.
 :::

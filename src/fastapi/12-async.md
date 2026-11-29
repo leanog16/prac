@@ -247,6 +247,12 @@ Then, after a task changes, the endpoint publishes an event: `await board.publis
 > [!plain] In plain English
 > HTTP is "ask, then get one answer". A WebSocket is an open phone line: once connected, the server can push messages whenever something happens.
 
+> [!whynot] Why not make every endpoint `async def` because async is faster?
+> Async isn't faster per request; it lets **one thread wait on many I/O operations at once**. If an `async def` endpoint calls anything blocking (a sync database driver, `requests`, `time.sleep`, heavy CPU work), it freezes the event loop and every other request waits. A plain `def` endpoint runs in FastAPI's thread pool, so blocking there is fine. Use `async def` when the whole call chain is async; use `def` otherwise. Neither helps CPU-bound work: that needs more processes or a task queue.
+
+> [!deep] What `await` actually does
+> A coroutine is a function that can pause. `await something` hands control back to the **event loop** if the awaited operation isn't ready, and the loop runs other coroutines meanwhile. Under the hood, asyncio's loop uses the OS's readiness APIs (`epoll` on Linux, `kqueue` on macOS) to wait on thousands of sockets at once, and resumes each coroutine when its socket has data. uvicorn uses **uvloop**, a fast loop built on libuv (the library under Node.js), when it's installed. That single thread is why one blocking call stalls everything: no other coroutine can run until it returns.
+
 ## Common mistakes
 
 > [!mistake] Broadcasting from a sync endpoint
@@ -292,6 +298,7 @@ why: add() only stages the object in memory. Database round trips are awaited.
 id: fa-fix-blocking
 level: 2
 title: Unblock the event loop
+debug: true
 mode: code
 lang: python
 file: main.py
@@ -755,4 +762,10 @@ WEBHOOK_URL = "https://chat.example.com/hooks/taskboard"
 async def notify_chat(client: httpx.AsyncClient, task_title: str):
     response = await client.post(WEBHOOK_URL, json={"text": f"Task done: {task_title}"})
     response.raise_for_status()
+:::
+
+:::reading
+- [Concurrency and async/await](https://fastapi.tiangolo.com/async/) in the FastAPI docs.
+- [asyncio](https://docs.python.org/3/library/asyncio.html) in the Python docs, and [developing with asyncio](https://docs.python.org/3/library/asyncio-dev.html) (debug mode finds blocking calls).
+- [WebSockets](https://fastapi.tiangolo.com/advanced/websockets/) in the FastAPI docs.
 :::

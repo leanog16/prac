@@ -140,6 +140,12 @@ Each tier accepts traffic only from the tier in front of it. Even if someone lau
 > [!plain] In plain English
 > Subnets decide **where** things live and how traffic is routed; security groups decide **who may talk to whom**. Good designs use both.
 
+> [!whynot] Why not put everything in public subnets with tight security groups?
+> Security groups are effective, but a public IP plus one mistaken rule (`0.0.0.0/0` on port 5432 "just to test") exposes a database to the whole internet. Private subnets add **defence in depth**: resources there have no route from the internet at all, so a misconfigured rule can't expose them. Keep only load balancers, NAT gateways and bastion-type entry points in public subnets.
+
+> [!deep] How VPC routing and NAT really work
+> A VPC has no traditional routers you manage. Every subnet is associated with a **route table**, and the VPC's software-defined network applies it to each packet: the `local` route covers the whole VPC CIDR, `0.0.0.0/0 → igw-…` sends internet traffic out an internet gateway (which performs one-to-one NAT for instances with public IPs), and `0.0.0.0/0 → nat-…` sends private-subnet traffic to a **NAT gateway**, which translates many private addresses to its one elastic IP. NAT gateways are per-AZ and charge per gigabyte processed, which is why heavy S3 or ECR traffic from private subnets should use **VPC endpoints** instead.
+
 :::quiz
 q: What makes a subnet "public"?
 - it has a public CIDR block
@@ -367,4 +373,10 @@ The VPC is `10.20.0.0/16` and Taskboard uses six `/24` subnets. How many **more*
 250
 ---explain
 A /16 holds 2⁸ = 256 subnets of size /24; 256 − 6 = 250.
+:::
+
+:::reading
+- [How Amazon VPC works](https://docs.aws.amazon.com/vpc/latest/userguide/how-it-works.html) and [subnet route tables](https://docs.aws.amazon.com/vpc/latest/userguide/VPC_Route_Tables.html).
+- [NAT gateways](https://docs.aws.amazon.com/vpc/latest/userguide/vpc-nat-gateway.html) and [gateway endpoints](https://docs.aws.amazon.com/vpc/latest/privatelink/gateway-endpoints.html).
+- [Security groups vs network ACLs](https://docs.aws.amazon.com/vpc/latest/userguide/infrastructure-security.html#VPC_Security_Comparison).
 :::

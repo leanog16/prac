@@ -3,6 +3,7 @@ id: docker-apps
 title: Production images for FastAPI & Spring
 summary: Putting it together for real services — pinned bases, dependency caching, non-root users, healthchecks, configuration through environment variables, profiles, and composing apps with databases.
 minutes: 35
+requires: docker-compose, fastapi-first, spring-intro
 ---
 > [!project] Taskboard, step 9: the production image
 > The development image works, but it runs as root, has no healthcheck and carries whatever the build left behind. This step writes the image you'd actually ship.
@@ -152,6 +153,12 @@ The healthcheck uses Python's standard library because `curl` isn't installed in
 
 > [!plain] In plain English
 > A multi-stage Dockerfile is two recipes in one: the first builds things, the second copies only the finished results into a clean, small image.
+
+> [!whynot] Why not use the same image for development and production?
+> You can, and should, use the same **Dockerfile**, but usually not the same **target**. A development image wants compilers, test tools, a debugger and hot reload; production wants the smallest possible image with only the runtime and the app, running as a non-root user, with no source mounts. Multi-stage builds give you both from one file (`--target dev` versus the final stage), so they can't drift apart, and the production image is the one that's tested in CI and promoted unchanged.
+
+> [!deep] How the JVM and Python see container limits
+> A process inside a container reads `/proc/meminfo` and sees the **host's** memory, not the cgroup limit. Modern JVMs (since 10, and 8u191) are container-aware: they read the cgroup limit and size the heap from it, by default only 25% of the limit, so set `-XX:MaxRAMPercentage=75` or similar for a dedicated container. Python doesn't size anything automatically, but process-based servers (Gunicorn workers, multiprocessing) often default to the **host's** CPU count, so a container limited to 1 CPU on a 64-core host may start 64 workers. Set worker counts explicitly from configuration.
 
 ## Common mistakes
 
@@ -445,4 +452,10 @@ COPY . .
 RUN useradd --create-home app
 USER app
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+:::
+
+:::reading
+- [Containerize a Python application](https://docs.docker.com/guides/python/) and [a Java application](https://docs.docker.com/guides/java/) in the Docker guides.
+- [FastAPI in containers](https://fastapi.tiangolo.com/deployment/docker/) in the FastAPI docs.
+- [Spring Boot: efficient container images](https://docs.spring.io/spring-boot/reference/packaging/container-images/efficient-images.html), including layered jars.
 :::

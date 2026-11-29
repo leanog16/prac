@@ -123,6 +123,12 @@ GROUP BY m;
 > [!plain] In plain English
 > `WITH name AS (query)` creates a named result for one statement. Later CTEs and the final query can use it like a table.
 
+> [!whynot] Why not views or temporary tables instead of CTEs?
+> All three name an intermediate result. A **CTE** lives only for one statement: ideal for breaking one complex query into readable steps. A **view** is a stored, named query that every statement can reuse; use it for logic shared across many queries or for limiting what users can see. A **temporary table** physically stores the result for the session, so it can be indexed and reused by several statements: worth it when an expensive intermediate result is queried repeatedly. Start with CTEs; promote to a view or temp table when reuse or performance asks for it.
+
+> [!deep] Are CTEs computed once or inlined?
+> It depends on the engine and version. PostgreSQL before version 12 always **materialized** a CTE (computed it once, as an "optimization fence"), so filters from the outer query couldn't be pushed into it; since 12 it inlines non-recursive CTEs referenced once, and you can force either behaviour with `AS MATERIALIZED` / `AS NOT MATERIALIZED`. SQLite treats a CTE like a subquery and may flatten it into the main query, or materialize it if it's used more than once; it accepts the same `MATERIALIZED` hints. Recursive CTEs are always computed iteratively: the engine keeps a queue of new rows and runs the recursive part on them until no new rows appear.
+
 ## Common mistakes
 
 > [!mistake] Recursion without a stop condition
@@ -204,7 +210,7 @@ id: cte-dept-stats
 level: 2
 title: Departments above the company average
 ---
-With a CTE `dept_avg(dept_id, avg_salary)`, return department `name` and `avg_salary` (rounded) for departments whose average salary exceeds the **overall** company average.
+With a CTE `dept_avg(dept_id, avg_salary)`, return department `name` and `avg_salary` (rounded to a whole number) for departments whose average salary exceeds the **overall** company average.
 ---solution
 WITH dept_avg AS (
   SELECT dept_id, AVG(salary) AS avg_salary FROM employees WHERE dept_id IS NOT NULL GROUP BY dept_id
@@ -346,4 +352,9 @@ It's the lesson's "walking upward" pattern: anchor on task 12, then join `tasks 
 The recursion stops by itself when a task's `blocked_by` is NULL, because the join finds nothing.
 ---solution
 WITH RECURSIVE chain(task_id, title, blocked_by, depth) AS (SELECT task_id, title, blocked_by, 0 FROM tasks WHERE task_id = 12 UNION ALL SELECT t.task_id, t.title, t.blocked_by, c.depth + 1 FROM tasks t JOIN chain c ON t.task_id = c.blocked_by) SELECT task_id, title, depth FROM chain ORDER BY depth;
+:::
+
+:::reading
+- [The WITH clause](https://www.sqlite.org/lang_with.html) in the SQLite documentation, with recursive examples (including a Mandelbrot set).
+- [WITH queries](https://www.postgresql.org/docs/current/queries-with.html) in the PostgreSQL manual: recursion, cycle detection and materialization.
 :::

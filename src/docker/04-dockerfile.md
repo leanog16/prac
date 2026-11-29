@@ -176,6 +176,12 @@ curl -s localhost:8000/health
 > [!plain] In plain English
 > A Dockerfile is a recipe. `docker build` follows it once and saves the result as an image. `RUN` happens while baking; `CMD` is what happens every time a container starts.
 
+> [!whynot] Why not run as root inside the container? It's isolated anyway.
+> By default the container's root **is** root on the host kernel, restricted by namespaces, capabilities and seccomp, but one kernel or runtime vulnerability, a mounted host directory, or a mounted Docker socket away from full host access. A non-root user turns a container escape or an app compromise into a much smaller problem, and many platforms (Kubernetes with restricted policies, OpenShift) refuse root containers. Create a user in the Dockerfile and switch to it with `USER` after installing packages.
+
+> [!deep] What `docker build` sends and how BuildKit runs it
+> `docker build .` first sends the **build context** (the directory, minus `.dockerignore` matches) to the builder. With **BuildKit** (the default builder since Docker 23), the Dockerfile is turned into a graph of build steps rather than a strict sequence: independent stages build in parallel, unused stages are skipped, and files are transferred lazily. Each `RUN` executes in a temporary container from the previous layer, and the resulting filesystem diff becomes the next layer. BuildKit also adds features the classic builder lacked: cache mounts (`RUN --mount=type=cache`) that keep package caches between builds without putting them in the image, secret mounts, and SSH forwarding.
+
 ## Common mistakes
 
 > [!mistake] Shell-form CMD
@@ -457,7 +463,7 @@ level: 2
 title: Shell form expands
 mode: answer
 ---
-Same image, but with `CMD echo $HOME` (shell form). The container runs as root. What does it print?
+An image built from `alpine` has `CMD echo $HOME` (**shell form**, no brackets). The container runs as root, and you start it with `docker run --rm img`. What does it print?
 ---answer
 /root
 ---solution
@@ -533,4 +539,10 @@ docker run --rm taskboard:dev ls /app/tests
 ---solution
 docker build -t taskboard:dev .
 docker run --rm taskboard:dev ls /app/tests
+:::
+
+:::reading
+- [Dockerfile reference](https://docs.docker.com/reference/dockerfile/): every instruction, including exec vs shell form.
+- [Dockerfile best practices](https://docs.docker.com/build/building/best-practices/) in the Docker docs.
+- [BuildKit](https://docs.docker.com/build/buildkit/): the build engine and its features.
 :::

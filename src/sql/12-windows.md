@@ -192,6 +192,12 @@ ORDER BY month;
 
 Use `ROW_NUMBER` for "exactly one per group" (pick a tie-breaker!), `RANK` for competition-style ranking, `DENSE_RANK` when you want no gaps.
 
+> [!whynot] Why not a correlated subquery for running totals and rankings?
+> `SELECT day, (SELECT SUM(amount) FROM sales s2 WHERE s2.day <= s1.day) FROM sales s1` gives a running total, but it re-sums all earlier rows for every row: O(n²). A window function (`SUM(amount) OVER (ORDER BY day)`) computes it in one sorted pass, keeping a running sum. Rankings, previous-row values (`LAG`) and top-N per group are the same story: windows say it more clearly and run far faster.
+
+> [!deep] How a window function is evaluated
+> After `WHERE`, `GROUP BY` and `HAVING`, the engine sorts the rows by the window's `PARTITION BY` and `ORDER BY` keys, then walks each partition, maintaining the frame. For a running `SUM` with the default frame it just adds the next row's value. For a sliding frame like `ROWS BETWEEN 6 PRECEDING AND CURRENT ROW` it adds the entering row and subtracts the leaving one, exactly the sliding window technique from the Algorithms track. `MIN`/`MAX` over a sliding frame can't subtract, so engines use smarter structures for them. One sort can serve several window functions that share the same window definition, which is why naming a window (`WINDOW w AS (…)`) helps both readability and speed.
+
 ## Common mistakes
 
 > [!mistake] Filtering on a window function in WHERE
@@ -434,4 +440,10 @@ path: db/reports/12-running-completions.sql
 Using the number of tasks completed per month (`done_on`, `YYYY-MM`), return `month`, `completed` and `running_total` (all tasks completed up to and including that month), in month order.
 ---solution
 WITH monthly AS (SELECT STRFTIME('%Y-%m', done_on) AS month, COUNT(*) AS completed FROM tasks WHERE status = 'done' GROUP BY month) SELECT month, completed, SUM(completed) OVER (ORDER BY month) AS running_total FROM monthly ORDER BY month;
+:::
+
+:::reading
+- [Window functions](https://www.sqlite.org/windowfunctions.html) in the SQLite documentation: frames, `RANGE` vs `ROWS`, and every built-in function.
+- [Window functions tutorial](https://www.postgresql.org/docs/current/tutorial-window.html) in the PostgreSQL manual.
+- [Window functions](https://modern-sql.com/feature/over) on modern-sql.com, with support across databases.
 :::

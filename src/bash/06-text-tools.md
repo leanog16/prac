@@ -180,6 +180,12 @@ The pattern `… | sort | uniq -c | sort -rn | head` answers any "most common X"
 > [!plain] In plain English
 > Each command does one small job and passes its output to the next through `|`. Long, powerful pipelines are just small, boring steps chained together.
 
+> [!whynot] Why not write a Python script for every data question?
+> For anything with real logic, Python is clearer. But for questions like "which 10 IPs hit us most?" a pipeline of `cut | sort | uniq -c | sort -rn | head` is typed in seconds, needs nothing installed, streams files far bigger than memory (GNU `sort` spills to temporary files and merges them), and each stage can be checked on its own. Reach for Python when the pipeline grows past a few stages or needs state that tools can't hold.
+
+> [!deep] How `sort` handles files bigger than memory
+> GNU `sort` reads as much as fits in its buffer, sorts that chunk, writes it to a temporary file, and repeats; then it **merges** the sorted runs, a k-way merge with a heap, the same as the Data Structures track's log merge. That's external merge sort, and it's why `sort` can order a 100 GB file on a laptop. Two things that commonly bite: the sort order depends on your **locale** (`LC_ALL=C sort` gives fast byte order and consistent results across machines), and `sort -n` versus plain `sort` decides whether `10` comes before `9`.
+
 ## Common mistakes
 
 > [!mistake] `sort` without `-n` on numbers
@@ -415,4 +421,29 @@ Print the 5 most requested **paths** (field 7 of `access.log`) with their counts
 `cut -d' ' -f7`, then the top-N pipeline, with the final sort as `sort -k1,1rn -k2`.
 ---solution
 cut -d' ' -f7 logs/access.log | sort | uniq -c | sort -k1,1rn -k2 | head -5
+:::
+
+:::exercise
+id: txt-debug-uniq
+level: 2
+title: "Debug: every word appears once?"
+debug: true
+---
+This pipeline should print the most common word in `data/words.txt` with its count, like `4 apple`, but it reports a count of 1. Fix it.
+---starter
+uniq -c data/words.txt | sort -rn | head -1
+---hint
+`uniq` only compares each line with the line just before it. Are the repeated words next to each other in the file?
+---solution
+sort data/words.txt | uniq -c | sort -rn | head -1
+---explain
+`uniq -c` collapses **adjacent** duplicates only. The four `apple` lines are spread through the file, so each is counted separately. Sorting first brings equal lines together; the second sort then orders by count.
+---mistake
+^\s*uniq
+`uniq` needs sorted input: run `sort` before it.
+:::
+
+:::reading
+- [Operating on sorted files](https://www.gnu.org/software/coreutils/manual/coreutils.html#Operating-on-sorted-files) (`sort`, `uniq`, `comm`) and [operating on fields](https://www.gnu.org/software/coreutils/manual/coreutils.html#Operating-on-fields) (`cut`, `paste`, `join`) in the Coreutils manual.
+- [tr](https://www.gnu.org/software/coreutils/manual/coreutils.html#tr-invocation) in the Coreutils manual.
 :::

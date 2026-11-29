@@ -173,6 +173,12 @@ Agree on a small, versioned message, not a dump of the database row:
 > [!plain] In plain English
 > A queue is a to-do list between two programs. The first adds items quickly and moves on; the second works through them at its own pace, and the second can catch up while messages remain within the queue retention period.
 
+> [!whynot] Why not call one Lambda from another synchronously?
+> Lambda A waiting on Lambda B pays for both while A sits idle, A's timeout must exceed B's worst case, errors and retries compound, and concurrency doubles. Chains of synchronous calls also make the slowest function everyone's latency. Prefer asynchronous handoffs (SQS, SNS, EventBridge) where the caller doesn't need the answer, Step Functions when you need orchestration with retries and state, or simply one function that calls a library instead of another function.
+
+> [!deep] What a cold start is made of
+> When no warm execution environment is free, Lambda creates one: it allocates a Firecracker micro-VM, downloads and unpacks your code package or container image, starts the language runtime, and runs your **initialization code** (everything outside the handler: imports, SDK clients, database connections). Only then does it invoke the handler. That environment is then reused for later invocations, which is why clients created outside the handler are reused and why a cold start costs more for big packages and heavy imports. **Provisioned concurrency** keeps environments initialized in advance; **SnapStart** (Java, Python and .NET) snapshots an initialized environment and restores it instead of re-initializing.
+
 :::quiz
 q: Where should you create a boto3 client in a Lambda function?
 + at module level, outside the handler, so warm invocations reuse it
@@ -593,4 +599,10 @@ def handler(event, context):
         except Exception:
             failures.append({"itemIdentifier": record["messageId"]})
     return {"batchItemFailures": failures}
+:::
+
+:::reading
+- [Lambda execution environment lifecycle](https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtime-environment.html) and [concurrency](https://docs.aws.amazon.com/lambda/latest/dg/lambda-concurrency.html).
+- [Using Lambda with SQS](https://docs.aws.amazon.com/lambda/latest/dg/with-sqs.html), including partial batch responses.
+- [Serverless Land patterns](https://serverlessland.com/patterns).
 :::

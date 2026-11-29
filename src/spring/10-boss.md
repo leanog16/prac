@@ -55,6 +55,12 @@ public ReturnResponse putBack(long assignmentId, long memberId) {
 
 `BigDecimal` for money, never `double`: `0.1 + 0.2` in floating point is `0.30000000000000004`, and credits must add up to the cent.
 
+> [!whynot] Why not read the stack trace from the top?
+> A Spring startup failure prints a long chain of exceptions, and the first lines are usually wrappers: `BeanCreationException`, `UnsatisfiedDependencyException`. The real cause is at the **bottom**, after the last "Caused by:" (a missing property, a port in use, a database refusing the connection). Spring Boot's **failure analyzers** often print a short "APPLICATION FAILED TO START / Description / Action" block that names it directly; read that first.
+
+> [!deep] Observability: metrics, traces and logs together
+> Spring Boot instruments itself through **Micrometer**: request timers, JVM memory and GC, connection-pool usage and more, exported to Prometheus, Datadog, CloudWatch or OTLP with one dependency. **Micrometer Tracing** adds a trace id to every request, propagates it in headers to downstream calls, and puts it in log lines, so you can jump from a slow request in a dashboard to its trace across services and to its exact logs. Together with Actuator's health groups for liveness and readiness, that's most of what you need to run a service, and it's built on the same observation API.
+
 :::exercise
 id: sb-feature
 level: 4
@@ -154,7 +160,7 @@ id: sb-port-clash
 level: 3
 title: Two instances, one machine
 ---
-Build `~/spring-app` quietly and start one instance on the default port. Then start a **second** instance on port **8081** using a system property (`-D…`), and print `GET /hello?name=two` from the second one. Discard both instances' output.
+Build `~/spring-app` quietly and start one instance on the default port. Then start a **second** instance on port **8081** using a system property (`-D…`), and print `GET /hello?name=two` from the second one. Discard both instances' output. (The built jar is `spring-app/target/demo-0.0.1-SNAPSHOT.jar`.)
 ---solution
 cd spring-app
 ./mvnw -q package
@@ -167,6 +173,7 @@ curl -s "localhost:8081/hello?name=two"
 id: sb-missing-endpoint
 level: 3
 title: The endpoint that 404s
+debug: true
 mode: file
 file: spring-app/src/main/java/com/example/demo/PingController.java
 ---run
@@ -212,6 +219,7 @@ public class PingController {
 id: sb-self-invocation
 level: 4
 title: The transaction that never was
+debug: true
 mode: code
 lang: java
 file: ImportService.java
@@ -315,6 +323,7 @@ class RowImporter {
 id: sb-n-plus-one
 level: 4
 title: The slow orders page
+debug: true
 mode: code
 lang: java
 file: OrderService.java
@@ -399,6 +408,7 @@ public class OrderService {
 id: sb-security-order
 level: 4
 title: Everything is 401
+debug: true
 mode: code
 lang: java
 file: SecurityConfig.java
@@ -489,7 +499,7 @@ cd spring-app && docker build -q -t demo . >/dev/null && docker run -d --name de
 curl -s localhost:8080/api/status; echo
 docker inspect -f '{{.Config.User}}' demo
 ---
-Write a **multi-stage** Dockerfile for `~/spring-app`: a build stage `FROM eclipse-temurin:21-jdk AS build` that copies the project to `/app` and runs `./mvnw -q package -DskipTests`; a runtime stage `FROM eclipse-temurin:21-jre` that copies the jar from the build stage to `/app/app.jar`, runs as user `1000`, exposes 8080 and starts with `java -jar /app/app.jar` (exec form).
+Write a **multi-stage** Dockerfile for `~/spring-app`: a build stage `FROM eclipse-temurin:21-jdk AS build` that copies the project to `/app` and runs `./mvnw -q package -DskipTests`; a runtime stage `FROM eclipse-temurin:21-jre` that copies the jar from the build stage (`/app/target/demo-0.0.1-SNAPSHOT.jar`) to `/app/app.jar`, runs as user `1000`, exposes 8080 and starts with `java -jar /app/app.jar` (exec form).
 ---solution
 FROM eclipse-temurin:21-jdk AS build
 WORKDIR /app
@@ -650,4 +660,9 @@ public class ReminderJob {
         }
     }
 }
+:::
+
+:::reading
+- [Actuator](https://docs.spring.io/spring-boot/reference/actuator/index.html), [metrics](https://docs.spring.io/spring-boot/reference/actuator/metrics.html) and [tracing](https://docs.spring.io/spring-boot/reference/actuator/tracing.html) in the Spring Boot reference.
+- [Failure analyzers](https://docs.spring.io/spring-boot/reference/howto/application.html#howto.application.failure-analyzer).
 :::

@@ -84,6 +84,12 @@ ORDER BY lifetime_value DESC, c.name;
 
 Check: 15 rows (one per customer), and customers without orders show `0`.
 
+> [!whynot] Why not write one giant query in one go?
+> A 60-line query written top to bottom is almost impossible to debug: when the numbers are wrong you can't tell which step is wrong. Build it as a chain of CTEs, run each one on its own and check its rows and count, then add the next step. It costs nothing at runtime (the planner sees the same query) and it makes the logic reviewable. The same habit, small verifiable steps, is what interviewers look for.
+
+> [!deep] Reading a query plan
+> When a query is slow, the plan tells you why. In SQLite, `EXPLAIN QUERY PLAN` lists each table access: `SCAN employees` means reading every row, `SEARCH employees USING INDEX idx_dept (dept_id=?)` means an index lookup, `USE TEMP B-TREE FOR ORDER BY` means an explicit sort, and nested lines show subqueries and co-routines. In PostgreSQL, `EXPLAIN ANALYZE` actually runs the query and shows each node's estimated versus actual row counts and time; a big gap between estimate and reality usually means stale statistics or a condition the planner can't estimate, and it's the first thing to look for.
+
 :::exercise
 id: boss-second-dept-salary
 level: 3
@@ -340,4 +346,10 @@ path: db/reports/16-busiest-month.sql
 For each board that has tasks, the month (`YYYY-MM`, from `created_on`) in which the most tasks were created: columns `board` (the board's name), `month`, `created`, sorted by board name. Break ties by the earlier month.
 ---solution
 WITH bm AS (SELECT b.name AS board, STRFTIME('%Y-%m', t.created_on) AS month, COUNT(*) AS created FROM tasks t JOIN boards b ON b.board_id = t.board_id GROUP BY b.board_id, b.name, month), ranked AS (SELECT board, month, created, ROW_NUMBER() OVER (PARTITION BY board ORDER BY created DESC, month) AS rn FROM bm) SELECT board, month, created FROM ranked WHERE rn = 1 ORDER BY board;
+:::
+
+:::reading
+- [Using EXPLAIN](https://www.postgresql.org/docs/current/using-explain.html) in the PostgreSQL manual.
+- [Modern SQL](https://modern-sql.com/): features beyond SQL-92, with support tables for every major database.
+- [Queries](https://www.postgresql.org/docs/current/queries.html) in the PostgreSQL manual: the full chapter on SELECT, joins, grouping, set operations and WITH.
 :::

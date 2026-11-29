@@ -189,6 +189,12 @@ Taskboard writes nothing to disk except temporary files (uploads go to S3 in pro
 > [!plain] In plain English
 > Limits stop one misbehaving container from starving everything else on the machine; security flags shrink what an attacker could do if they broke into the app.
 
+> [!whynot] Why not leave containers unlimited and let the OS sort it out?
+> Without limits, one container with a memory leak can push the whole host into swapping or trigger the kernel's OOM killer, which may kill a **different** container (or the Docker daemon). One container spinning on CPU starves its neighbours, and a fork bomb exhausts the process table. Limits contain the damage to the misbehaving container: it's throttled or restarted while everything else keeps running. Size them from measured usage plus headroom, and alert when containers approach them.
+
+> [!deep] What happens when a container hits its memory limit
+> `--memory=512m` sets the cgroup's memory limit. When the processes inside need more and the kernel can't reclaim enough (page cache counts against the limit too, and can be dropped first), the kernel's **OOM killer** kills a process **inside that cgroup**. If that's PID 1, the container exits with code **137** (128 + 9, killed by `SIGKILL`) and `docker inspect` shows `OOMKilled: true`; a restart policy then brings it back. If `--memory-swap` allows swap, the container slows down before it dies. CPU limits work differently: exceeding `--cpus` doesn't kill anything, the kernel's CFS scheduler just throttles the container, which shows up as latency.
+
 ## Common mistakes
 
 > [!mistake] Read-only filesystem, but the app writes somewhere
@@ -473,4 +479,10 @@ Under load testing, Taskboard's container peaks at **200 MB**. Following the "1.
 384m
 ---explain
 128m and 256m would OOM-kill at peak (256m leaves almost no headroom); 2g wastes capacity and hides leaks for longer.
+:::
+
+:::reading
+- [Resource constraints](https://docs.docker.com/engine/containers/resource_constraints/) in the Docker docs.
+- [Docker security](https://docs.docker.com/engine/security/): capabilities, seccomp, user namespaces and rootless mode.
+- [CIS Docker Benchmark](https://www.cisecurity.org/benchmark/docker): a hardening checklist.
 :::

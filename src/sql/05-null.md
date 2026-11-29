@@ -135,6 +135,12 @@ The two counts don't add up to the total. The customers with a NULL email are in
 
 `COALESCE(column, fallback)` replaces NULL for **display**. Pick fallbacks that can't be mistaken for real data: `'(no email)'` is clearly a placeholder; `''` or `0` might be real values.
 
+> [!whynot] Why not just avoid NULL and use a placeholder like 0, '' or 1900-01-01?
+> Placeholders look simpler, but they lie to every query that doesn't know about them: `AVG(salary)` counts the zeros, `MIN(hire_date)` returns 1900, and `''` and "unknown" become indistinguishable. NULL is the one value aggregates and constraints understand as "missing". The better habit is to decide, per column, whether missing is possible: if not, declare it `NOT NULL` (often with a `DEFAULT`); if yes, keep NULL and handle it explicitly with `IS NULL`, `COALESCE` and `NOT EXISTS`.
+
+> [!deep] Where three-valued logic comes from
+> E. F. Codd's relational model treats NULL as "value unknown", so comparisons with it must be unknown too: is an unknown salary greater than 50,000? Nobody knows. SQL's logic follows **Kleene's three-valued logic**: `TRUE AND UNKNOWN` is UNKNOWN, but `FALSE AND UNKNOWN` is FALSE (whatever the unknown is, the AND fails), and `TRUE OR UNKNOWN` is TRUE. `WHERE` and `HAVING` keep only TRUE; `CHECK` constraints reject only FALSE, so a CHECK passes on NULL. The inconsistencies people trip over (`GROUP BY` and `DISTINCT` treat NULLs as equal, while `=` doesn't) are long-standing parts of the standard, which is why SQL also offers the null-safe `IS NOT DISTINCT FROM` (`IS` in SQLite).
+
 ## Common mistakes
 
 > [!mistake] `AVG` and NULLs
@@ -309,4 +315,35 @@ path: db/reports/05-directory.sql
 Return every member's `name`, `role`, and `team`, showing the text `Guests` when the team is missing.
 ---solution
 SELECT name, role, COALESCE(team, 'Guests') AS team FROM members;
+:::
+
+:::exercise
+id: nul-debug-not-in
+level: 3
+title: "Debug: nobody manages nobody?"
+debug: true
+---
+This query should list the employees who **manage nobody** (no one has them as `manager_id`), with `emp_id` and `first_name`, ordered by `emp_id`. It returns no rows at all. Fix it so it works however the data changes.
+---starter
+SELECT emp_id, first_name
+FROM employees
+WHERE emp_id NOT IN (SELECT manager_id FROM employees)
+ORDER BY emp_id;
+---hint
+The CEO has no manager. What is in the subquery's list for the CEO's row, and what does `x NOT IN (…, NULL)` evaluate to?
+---hint
+Rewrite with `NOT EXISTS`, which only asks whether a matching row exists, or filter the NULLs out of the subquery.
+---solution
+SELECT e.emp_id, e.first_name
+FROM employees e
+WHERE NOT EXISTS (SELECT 1 FROM employees r WHERE r.manager_id = e.emp_id)
+ORDER BY e.emp_id;
+---explain
+`manager_id` is NULL for at least one employee, so the subquery's list contains a NULL. `emp_id NOT IN (…, NULL)` means `emp_id <> … AND emp_id <> NULL`, and the comparison with NULL is unknown, so the condition is never true. `NOT EXISTS` is unaffected by NULLs; `NOT IN (SELECT manager_id FROM employees WHERE manager_id IS NOT NULL)` also works, but only until someone forgets the filter.
+:::
+
+:::reading
+- [NULL handling in SQLite versus other database engines](https://www.sqlite.org/nulls.html).
+- [Comparison predicates, including IS DISTINCT FROM](https://www.postgresql.org/docs/current/functions-comparison.html) in the PostgreSQL manual.
+- [Null (SQL)](https://en.wikipedia.org/wiki/Null_(SQL)) on Wikipedia: the history and the controversies.
 :::

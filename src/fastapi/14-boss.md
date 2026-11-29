@@ -69,6 +69,12 @@ def change_status(task: Task, new: str) -> None:
 
 Adding a `review` state later means editing one dictionary.
 
+> [!whynot] Why not put the business logic inside the route functions?
+> It's fine for tiny apps, but routes then mix HTTP concerns (status codes, request parsing) with rules (who may move a task, what transitions are allowed), and those rules can't be reused from a CLI, a background job or another endpoint, or tested without HTTP. Keep routes thin: parse, call a service function, translate domain errors into HTTP responses. The service holds the rules and is testable with plain function calls.
+
+> [!deep] Reading a FastAPI app's OpenAPI document
+> Every FastAPI app serves its contract at `/openapi.json`, generated from your routes, models and dependencies; `/docs` (Swagger UI) and `/redoc` just render it. That document is useful well beyond the docs page: generate typed clients for front-ends and other services (openapi-generator, openapi-typescript), diff it in CI to catch breaking changes before release (oasdiff), and contract-test against it (Schemathesis generates requests from the schema and finds inputs that crash your API).
+
 :::exercise
 id: fb-bank
 level: 4
@@ -77,7 +83,7 @@ mode: code
 lang: python
 file: main.py
 ---
-Implement the withdraw endpoint from the contract above. Define `Amount(BaseModel)` with `value: float = Field(gt=0)`. `POST /accounts/{account_id}/withdraw` must raise **404** `"Account not found"` for unknown accounts, raise **409** `"Insufficient funds"` if `value` exceeds the balance, otherwise subtract it and return the account dict.
+Implement `POST /accounts/{account_id}/withdraw` for a small bank API (the starter already has the `accounts` dict). Define `Amount(BaseModel)` with `value: float = Field(gt=0)`. The endpoint must raise **404** `"Account not found"` for unknown accounts, raise **409** `"Insufficient funds"` if `value` exceeds the balance, otherwise subtract it and return the account dict.
 ---starter
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
@@ -503,4 +509,10 @@ app.include_router(export.router)
 @app.exception_handler(InvalidTransition)
 async def invalid_transition_handler(request: Request, exc: InvalidTransition):
     return JSONResponse(status_code=409, content={"detail": "Invalid status change"})
+:::
+
+:::reading
+- [FastAPI advanced user guide](https://fastapi.tiangolo.com/advanced/).
+- [Schemathesis](https://schemathesis.readthedocs.io/): property-based testing from an OpenAPI schema.
+- [OpenAPI specification](https://spec.openapis.org/oas/latest.html).
 :::

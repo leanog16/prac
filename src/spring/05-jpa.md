@@ -3,6 +3,7 @@ id: spring-jpa
 title: Spring Data JPA
 summary: Entities and IDs, the JpaRepository interface, derived query methods, @Query with JPQL and native SQL, pagination and sorting with Pageable, projections, datasource configuration, ddl-auto vs Flyway migrations, and the service layer.
 minutes: 40
+requires: spring-rest, sql-joins
 ---
 > [!project] Taskboard, step 5: the board in a database
 > Tasks move from an in-memory list into PostgreSQL. This step maps the `Task` entity, writes `TaskRepository` with the searches the board page needs, and implements `TaskService` on top of it.
@@ -233,6 +234,12 @@ public class TaskService {
 
 > [!plain] In plain English
 > An `@Entity` class is a table; each object is a row. A repository interface is a list of questions you can ask about that table, and Spring writes the SQL for each one.
+
+> [!whynot] Why not `spring.jpa.hibernate.ddl-auto=update` in production?
+> `update` lets Hibernate alter the schema at startup by comparing it with your entities. It never drops or renames columns, can't migrate data, makes changes nobody reviewed, and several instances starting at once may race. Use **Flyway** or **Liquibase** migrations: versioned, reviewed SQL that runs once, in order, the same way in every environment. Set `ddl-auto=validate` in production so Hibernate checks the schema matches the entities and fails fast if not.
+
+> [!deep] The persistence context and dirty checking
+> Inside a transaction, JPA keeps a **persistence context**: a first-level cache of every entity loaded, keyed by type and id. Loading the same row twice returns the same object. Hibernate snapshots each entity's state when it's loaded, and at flush time (before a query, or at commit) compares current values with the snapshot: changed entities get an UPDATE automatically, without calling `save()`. That's **dirty checking**. It's convenient, but it means modifying a managed entity inside a `@Transactional` method writes to the database even if you didn't intend it, and loading thousands of entities keeps them all in memory until the transaction ends.
 
 ## Common mistakes
 
@@ -806,4 +813,10 @@ public class TaskService {
         return TaskResponse.from(saved);
     }
 }
+:::
+
+:::reading
+- [Spring Data JPA reference](https://docs.spring.io/spring-data/jpa/reference/): repositories, query methods and projections.
+- [Hibernate ORM user guide](https://docs.jboss.org/hibernate/orm/current/userguide/html_single/Hibernate_User_Guide.html), persistence context and flushing.
+- [Database initialization with Flyway](https://docs.spring.io/spring-boot/reference/howto/data-initialization.html#howto.data-initialization.migration-tool.flyway).
 :::

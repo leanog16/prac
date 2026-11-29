@@ -120,6 +120,12 @@ The rules that trip people up:
 > [!plain] In plain English
 > YAML is a tidy way to write an outline: `name: value` lines, indentation for things that belong inside other things, and `- ` for each item in a list.
 
+> [!whynot] Why not design for Google scale from day one?
+> Designing for a billion users when you have a thousand adds sharding, queues, caches and services you must build, run and debug, while the product's requirements are still changing. Most successful systems started simple (one database, one deployable) and evolved as real bottlenecks appeared. Design for roughly ten times your expected load, keep the architecture easy to change, and know what you'd do at the next order of magnitude; that's what a good system design answer demonstrates too.
+
+> [!deep] Percentiles: why averages lie about latency
+> An average hides the slow requests users actually feel. If 99 requests take 10 ms and one takes 2 seconds, the average is about 30 ms, but one user in a hundred waits 2 seconds. That's why latency is reported as **percentiles**: p50 (median), p95, p99, p99.9. Tail latency matters more than it seems, because one page load often makes many backend calls: if a page needs 100 calls and each has a 1% chance of being slow, about 63% of page loads hit at least one slow call. Percentiles also can't be averaged across servers; they have to be computed from combined histograms.
+
 :::quiz
 q: Which of these is a non-functional requirement?
 - users can assign a task to a teammate
@@ -257,7 +263,7 @@ lang: yaml
 file: requirements.yaml
 path: docs/design/requirements.yaml
 ---
-Write Taskboard's requirements as YAML (see "Writing design documents in YAML" in the lesson). Add a `functional` list containing (at least) `create task`, `move task`, `assign task` and `live updates`; and a `non_functional` map with `availability: "99.95%"`, `board_p99_ms: 200`, `daily_active_users: 10000000` and `read_write_ratio: "10:1"`.
+Write Taskboard's requirements as YAML (a design document: lists use `- item` lines and maps use indented `key: value` lines). Add a `functional` list containing (at least) `create task`, `move task`, `assign task` and `live updates`; and a `non_functional` map with `availability: "99.95%"`, `board_p99_ms: 200`, `daily_active_users: 10000000` and `read_write_ratio: "10:1"`.
 ---starter
 # Taskboard requirements
 ---hint
@@ -305,4 +311,10 @@ non_functional:
   board_p99_ms: 200
   daily_active_users: 10000000
   read_write_ratio: "10:1"
+:::
+
+:::reading
+- [Site Reliability Engineering, chapter 4: service level objectives](https://sre.google/sre-book/service-level-objectives/), Google.
+- [The tail at scale](https://research.google/pubs/the-tail-at-scale/), Jeffrey Dean and Luiz André Barroso.
+- *Designing Data-Intensive Applications* (Martin Kleppmann), chapter 1.
 :::

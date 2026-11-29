@@ -3,6 +3,7 @@ id: design-databases
 title: Databases at scale
 summary: Indexes and query plans, replication (leader-follower, synchronous vs asynchronous, replication lag), read replicas, partitioning and sharding strategies, choosing a shard key, consistent hashing, SQL vs NoSQL families, and CAP and PACELC in practice.
 minutes: 45
+requires: design-scaling, sql-ddl
 ---
 > [!project] Taskboard, step 5: the data tier
 > The app tier scales horizontally; the database is now the bottleneck and the single point of failure. Lesson 2 also showed Taskboard's tasks will outgrow one server (~55 TB in 5 years with copies). This step adds replicas for availability and read scaling, then decides how to **shard** the data.
@@ -103,6 +104,12 @@ Taskboard's core (workspaces, boards, tasks, comments, permissions) is relationa
 **CAP**: during a network **P**artition, a distributed store must choose between **C**onsistency (every read sees the latest write, or errors) and **A**vailability (every request gets a response, possibly stale). **PACELC** adds: **E**lse, in normal operation, it trades **L**atency against **C**onsistency.
 
 For Taskboard: showing a board that is a second stale is far better than showing an error, so board **reads** favor availability. A **change** (moving a task) must not be accepted by two sides of a partition that disagree, so writes go to the workspace's primary and fail if it can't be reached: consistency for writes.
+
+> [!whynot] Why not shard early to avoid a painful migration later?
+> Sharding costs you cross-shard joins and transactions, rebalancing, more complex operations, and a shard key that's hard to change once chosen, all paid every day from the start. A single well-indexed relational database with read replicas and caching handles far more than most products ever need, and modern machines are enormous. Plan the shard key you'd use (usually tenant or user id) and keep data access behind a layer that could route by it, but shard when measurements say a single primary can't keep up.
+
+> [!deep] Leaders, followers and quorums
+> **Leader-follower** replication sends every write to one leader, which streams changes to followers: simple and consistent, but the leader limits write throughput, and with asynchronous replication a failover can lose the most recent writes. **Multi-leader** setups accept writes in several places (useful across regions) and must resolve conflicts. **Leaderless** systems (Dynamo, Cassandra) write to and read from several replicas: with n replicas, writing to w and reading from r where w + r > n guarantees that every read overlaps at least one replica with the latest write. Consensus protocols (Raft, Paxos) are how systems like etcd, CockroachDB and Spanner agree on a leader and a log safely despite failures.
 
 :::quiz
 q: Why might a task jump back to its old column right after a user moves it, when boards are read from replicas?
@@ -284,4 +291,10 @@ workspace_id
 workspace_id
 ---explain
 It's in almost every query and keeps each team's boards, tasks and comments on one shard.
+:::
+
+:::reading
+- *Designing Data-Intensive Applications* (Martin Kleppmann), chapters 5 and 6: replication and partitioning.
+- [In search of an understandable consensus algorithm (Raft)](https://raft.github.io/raft.pdf), and the [Raft visualization](https://raft.github.io/).
+- [Dynamo: Amazon's highly available key-value store](https://www.allthingsdistributed.com/files/amazon-dynamo-sosp2007.pdf).
 :::

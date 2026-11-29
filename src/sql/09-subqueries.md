@@ -168,6 +168,12 @@ ORDER BY spent DESC;
 > [!plain] In plain English
 > A subquery is a query in parentheses used where a value or a table is expected. A **scalar** subquery returns one value; an `IN` subquery returns a list; a subquery in `FROM` returns a whole table you can query again.
 
+> [!whynot] Why not always rewrite subqueries as joins "for performance"?
+> That was advice for old optimizers. Modern planners often transform `IN (subquery)` and `EXISTS` into semi-joins and anti-joins themselves, so the two forms run identically. A join can even be *wrong* where a subquery is right: joining to a table with several matches per row multiplies rows, while `EXISTS` just asks "is there at least one?". Write the form that says what you mean (`EXISTS` for "has any", a join when you need the other table's columns), then check the plan if it's slow.
+
+> [!deep] How a correlated subquery is executed
+> Taken literally, a correlated subquery runs once per outer row: for 100,000 employees, 100,000 small queries. Engines fight that in two ways. **Decorrelation** rewrites it into a join or a grouped derived table that's computed once (PostgreSQL and SQL Server do this for many shapes). **Caching**: when the outer values repeat, the subquery's result for each distinct value can be reused. SQLite mostly executes correlated subqueries as written, relying on an index for each inner lookup, which is why an index on the correlated column (`dept_id` in "salary above my department's average") makes such a difference there.
+
 ## Common mistakes
 
 > [!mistake] A "scalar" subquery that returns several rows
@@ -399,4 +405,10 @@ path: db/reports/09-no-comments.sql
 Using `NOT EXISTS`, return the `task_id` and `title` of tasks that are not `done` and have **no comments** at all.
 ---solution
 SELECT t.task_id, t.title FROM tasks t WHERE t.status <> 'done' AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.task_id = t.task_id);
+:::
+
+:::reading
+- [Subquery expressions](https://www.postgresql.org/docs/current/functions-subquery.html) in the PostgreSQL manual: `EXISTS`, `IN`, `ANY`, `ALL`.
+- [Subqueries in the SQLite optimizer](https://www.sqlite.org/optoverview.html#subquery_flattening): flattening and co-routines.
+- [Semi-join and anti-join](https://use-the-index-luke.com/sql/join) in *Use The Index, Luke*.
 :::

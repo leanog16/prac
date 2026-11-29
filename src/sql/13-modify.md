@@ -175,6 +175,12 @@ Only when those are exactly the right rows, turn it into:
 UPDATE products SET price = ROUND(price * 1.05, 2) WHERE category = 'Stationery';
 ```
 
+> [!whynot] Why not just run the UPDATE and check afterwards?
+> An `UPDATE` or `DELETE` without a correct `WHERE` changes every row, and there is no undo once it's committed. Run the `SELECT` with the same `WHERE` first and check the row count; wrap risky changes in a transaction (`BEGIN; UPDATE …; SELECT …; COMMIT` or `ROLLBACK`); for large changes, work in batches so locks are short and a mistake is contained. In production, take a backup or snapshot first and keep the statement in a reviewed migration script rather than typing it live.
+
+> [!deep] How a transaction makes changes atomic
+> A database must survive a crash halfway through a transaction. SQLite's default **rollback journal** copies each page's original contents to a journal file before changing it; if the process dies, the next open sees the journal and restores those pages. In **WAL mode** (write-ahead log) it does the reverse: changes are appended to a log, readers keep reading the old pages, and a checkpoint later copies committed changes into the database file, which lets readers and a writer work at the same time. PostgreSQL and MySQL InnoDB also write a WAL/redo log and `fsync` it at commit: once that log record is on disk, the transaction is durable, even if the data pages are written later.
+
 ## Common mistakes
 
 > [!mistake] UPDATE or DELETE without WHERE
@@ -450,4 +456,10 @@ BEGIN;
 UPDATE tasks SET assignee_id = 4 WHERE assignee_id = 8 AND status <> 'done';
 UPDATE members SET role = 'guest' WHERE member_id = 8;
 COMMIT;
+:::
+
+:::reading
+- [INSERT](https://www.sqlite.org/lang_insert.html), [UPDATE](https://www.sqlite.org/lang_update.html), [DELETE](https://www.sqlite.org/lang_delete.html) and [UPSERT](https://www.sqlite.org/lang_upsert.html) in the SQLite documentation.
+- [Transactions](https://www.sqlite.org/lang_transaction.html) and [atomic commit in SQLite](https://www.sqlite.org/atomiccommit.html).
+- [Transaction isolation](https://www.postgresql.org/docs/current/transaction-iso.html) in the PostgreSQL manual.
 :::

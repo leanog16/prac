@@ -123,6 +123,12 @@ Passing the original exception as the **cause** (`e`) keeps its stack trace atta
 > [!mistake] Exceptions for normal control flow
 > "Not found" when looking something up is often a normal outcome, not an exception. Return `Optional` (next lesson) and save exceptions for situations that are truly exceptional for that method.
 
+> [!whynot] Why not `catch (Exception e) {}` to keep the program running?
+> An empty catch turns a failure into silent wrong behaviour: data half-saved, a payment not recorded, a task assigned to nobody, with no log line to explain it later. Catch only what you can actually **handle** (retry, use a fallback, translate into a domain error), let everything else propagate to a top-level handler that logs it and fails the request, and when wrapping, always keep the cause (`throw new TaskStoreException("…", e)`).
+
+> [!deep] What an exception costs, and what a stack trace is
+> Creating an exception captures the **stack trace**: the chain of method calls active at that moment, walked from the current thread's stack. That capture is the expensive part, which is why exceptions shouldn't be used for normal control flow in hot loops. When thrown, the JVM unwinds the stack frame by frame, looking in each method's exception table for a handler covering the current instruction, running `finally` blocks on the way. try-with-resources compiles to code that closes resources in reverse order and attaches any exception from `close()` to the original as a **suppressed** exception, so neither is lost.
+
 :::quiz
 q: Which exceptions must be caught or declared with `throws`?
 + checked exceptions (subclasses of Exception that aren't RuntimeException)
@@ -167,7 +173,7 @@ mode: code
 lang: java
 file: WorkloadLimitException.java
 ---
-Write `WorkloadLimitException extends TaskboardException` with a `private final int limit` field, and a constructor `WorkloadLimitException(String memberName, int limit)` that calls `super(memberName + " already has " + limit + " open tasks")` and stores the limit. Add `getLimit()`.
+`TaskboardException` is the project's base exception: `public class TaskboardException extends RuntimeException`, with a constructor taking a `String message`. Write `WorkloadLimitException extends TaskboardException` with a `private final int limit` field, and a constructor `WorkloadLimitException(String memberName, int limit)` that calls `super(memberName + " already has " + limit + " open tasks")` and stores the limit. Add `getLimit()`.
 ---starter
 ---rule
 public\s+class\s+WorkloadLimitException\s+extends\s+TaskboardException
@@ -208,6 +214,8 @@ lang: java
 file: BoardLoader.java
 ---
 Write `static List<String> loadTitles(Path file)` that reads every line with a `BufferedReader` from `Files.newBufferedReader(file)` in a **try-with-resources**, adds each line to a list, and on `IOException` throws `new BoardLoadException("Couldn't read " + file, e)`.
+
+`BoardLoadException` is a checked-or-unchecked project exception with a constructor `BoardLoadException(String message, Throwable cause)`.
 ---starter
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -320,6 +328,8 @@ file: Planner.java
 path: java/src/main/java/taskboard/Planner.java
 ---
 Write `public Assignment assign(Task task, Member member, LocalDate today)` in `Planner` that checks, in this order: if `!task.isAvailable()` throw `new TaskTakenException(task.getKey(), task.getTitle())`; if `member.getOpenTasks() >= maxTasks` throw `new WorkloadLimitException(member.getName(), maxTasks)`. Otherwise call `task.pickUp()`, `member.addTask()`, and return `new Assignment(task, member, today.plusDays(task.targetDays()))`.
+
+These already exist: `Task` (`isAvailable()`, `getKey()`, `getTitle()`, `pickUp()`, `targetDays()`), `Member` (`getOpenTasks()`, `getName()`, `addTask()`), `Assignment(Task task, Member member, LocalDate dueOn)`, and the exceptions `TaskTakenException(String key, String title)` and `WorkloadLimitException(String memberName, int limit)`.
 ---starter
 import java.time.LocalDate;
 
@@ -382,6 +392,15 @@ file: Kiosk.java
 path: java/src/main/java/taskboard/Kiosk.java
 ---
 Write `static String tryAssign(Planner planner, Task task, Member member, LocalDate today)` that calls `planner.assign(...)` and returns `"Due " + assignment.getDueOn()`; catches `TaskTakenException` returning `"Unavailable: " + e.getMessage()`; and catches `TaskboardException` (any other rule) returning `"Refused: " + e.getMessage()`.
+
+These already exist:
+
+```java
+public class Planner { public Assignment assign(Task task, Member member, LocalDate today) }   // may throw a TaskboardException
+public class TaskboardException extends RuntimeException { ... }
+public class TaskTakenException extends TaskboardException { ... }   // the task is already picked up
+public class Assignment { public LocalDate getDueOn() }
+```
 ---starter
 import java.time.LocalDate;
 
@@ -417,4 +436,9 @@ public class Kiosk {
         }
     }
 }
+:::
+
+:::reading
+- [Exceptions](https://docs.oracle.com/javase/tutorial/essential/exceptions/index.html) and [try-with-resources](https://docs.oracle.com/javase/tutorial/essential/exceptions/tryResourceClose.html) in the Java tutorials.
+- *Effective Java*, items 69 to 77: exceptions.
 :::

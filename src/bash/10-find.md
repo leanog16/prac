@@ -165,6 +165,12 @@ Permissions in numbers: read = 4, write = 2, execute = 1, added up for owner, gr
 > [!plain] In plain English
 > `find` walks every folder under a starting point and prints paths that pass your tests. Add an action and it does something with each one.
 
+> [!whynot] Why not `for f in $(find …)`?
+> `$(find …)` returns one string that the shell then splits on whitespace and globs, so a file called `my notes.txt` becomes two "files", and a name containing `*` expands. It also waits for `find` to finish before the loop starts. Use `find … -exec cmd {} +`, `find … -print0 | xargs -0 cmd`, or `while IFS= read -r -d '' f; do …; done < <(find … -print0)`, all of which handle every possible filename.
+
+> [!deep] Permission bits, setuid and the sticky bit
+> Each file has 12 permission bits: read, write and execute for user, group and others (the familiar 9), plus three special ones. **setuid** on an executable makes it run with the file owner's privileges (`passwd` is setuid root so it can update `/etc/shadow`). **setgid** on a directory makes new files inherit the directory's group, handy for shared project folders. The **sticky bit** on a directory (`/tmp` has it: `drwxrwxrwt`) lets everyone create files but only owners delete their own. On a directory, `x` means "may enter and access names inside", `r` means "may list names": a directory with `x` but no `r` lets you open files whose names you already know.
+
 ## Common mistakes
 
 > [!mistake] `find -name *.log` without quotes
@@ -311,7 +317,7 @@ id: fd-maxdepth
 level: 3
 title: Top-level text files
 ---
-List the `.txt` files directly in your home directory only (not in subdirectories), with find. Sort the output.
+List the `.txt` files directly in your home directory only (not in subdirectories), with find, starting the search at `.` so paths print like `./notes.txt`. Sort the output.
 ---solution
 find . -maxdepth 1 -name '*.txt' | sort
 :::
@@ -384,4 +390,9 @@ ls -l logwatch/bin/logwatch.sh | cut -c1-10
 ---solution
 chmod 755 logwatch/bin/logwatch.sh
 ./logwatch/bin/logwatch.sh
+:::
+
+:::reading
+- [GNU findutils manual](https://www.gnu.org/software/findutils/manual/html_mono/find.html): `find`, `xargs` and `locate`.
+- [chmod(1)](https://man7.org/linux/man-pages/man1/chmod.1.html) and [file permissions](https://wiki.archlinux.org/title/File_permissions_and_attributes) on the Arch wiki.
 :::

@@ -170,6 +170,12 @@ ORDER BY orders, c.name;
 > [!plain] In plain English
 > `LEFT JOIN` means "keep **every** row on the left; fill in the right side when there's a match, and with NULLs when there isn't".
 
+> [!whynot] Why not `NOT IN (subquery)` for "rows with no match"?
+> `NOT IN` reads naturally, but if the subquery's column contains even one NULL, `NOT IN` is never true and the query returns nothing (lesson 5's trap). The two safe anti-joins are `LEFT JOIN … WHERE right.key IS NULL` and `NOT EXISTS (SELECT 1 … WHERE right.key = left.key)`. `NOT EXISTS` states the intent most clearly and is usually executed as an efficient anti-join; the `LEFT JOIN` version is equivalent when the right side's key is NOT NULL.
+
+> [!deep] FULL OUTER JOIN in SQLite
+> SQLite added `RIGHT JOIN` and `FULL OUTER JOIN` only in version 3.39 (2022). Before that, the standard workaround was a `LEFT JOIN` stacked with the reverse anti-join: `SELECT … FROM a LEFT JOIN b ON … UNION ALL SELECT … FROM b LEFT JOIN a ON … WHERE a.key IS NULL`. You'll still see that pattern in older code, and it's a good exercise in reasoning about outer joins: the first half gives every row of `a` (matched or not); the second adds only the rows of `b` that matched nothing.
+
 ## Common mistakes
 
 > [!mistake] Filtering the right table in WHERE
@@ -415,4 +421,41 @@ For **every** board show `name` and `open_tasks`, its number of tasks that are n
 Put the status condition in the `ON` clause of the LEFT JOIN, and count a column from `tasks`.
 ---solution
 SELECT b.name, COUNT(t.task_id) AS open_tasks FROM boards b LEFT JOIN tasks t ON t.board_id = b.board_id AND t.status <> 'done' GROUP BY b.board_id, b.name ORDER BY open_tasks DESC, b.name;
+:::
+
+:::exercise
+id: outer-debug-on-where
+level: 3
+title: "Debug: the departments that vanished"
+debug: true
+---
+For **every** department, show `name` and `high_earners`, the number of its employees earning more than 90,000 (0 if none), ordered by `name`. Some departments are missing from the result. Fix it.
+---starter
+SELECT d.name, COUNT(e.emp_id) AS high_earners
+FROM departments d
+LEFT JOIN employees e ON e.dept_id = d.dept_id
+WHERE e.salary > 90000
+GROUP BY d.dept_id, d.name
+ORDER BY d.name;
+---hint
+For a department with no high earners, what are the `e.` columns after the `LEFT JOIN`, and what does `WHERE e.salary > 90000` do to that row?
+---hint
+Move the salary condition into the `ON` clause, so it decides which employees match instead of which rows survive.
+---solution
+SELECT d.name, COUNT(e.emp_id) AS high_earners
+FROM departments d
+LEFT JOIN employees e ON e.dept_id = d.dept_id AND e.salary > 90000
+GROUP BY d.dept_id, d.name
+ORDER BY d.name;
+---explain
+The `LEFT JOIN` keeps departments with no matching employees by filling `e.` columns with NULL, but `WHERE e.salary > 90000` is unknown for those rows and removes them, turning the join back into an inner join. In the `ON` clause the condition only limits which employees join, and `COUNT(e.emp_id)` then counts 0 for departments left with NULLs.
+---mistake
+left\s+join[\s\S]*\bwhere\b[^;]*\be\.salary
+A condition on the right-hand table in `WHERE` removes the NULL-filled rows a `LEFT JOIN` keeps. Put it in the `ON` clause.
+:::
+
+:::reading
+- [Joined tables](https://www.postgresql.org/docs/current/queries-table-expressions.html#QUERIES-JOIN) in the PostgreSQL manual: every join type, with examples.
+- [The SELECT statement's join operators](https://www.sqlite.org/lang_select.html#fromclause) in the SQLite documentation.
+- [SQL joins visualized](https://blog.jooq.org/say-no-to-venn-diagrams-when-explaining-joins/): why Venn diagrams mislead, from the jOOQ blog.
 :::

@@ -151,6 +151,12 @@ Keep the table in the repository next to the IaC. When a code change adds an AWS
 > [!plain] In plain English
 > Least privilege means writing down what a component actually does, and granting exactly that. When in doubt, deny; a missing permission shows up as a clear `AccessDenied` you can fix in minutes.
 
+> [!whynot] Why not attach `AdministratorAccess` to the app and tighten it later?
+> "Later" rarely comes, and in the meantime any bug, SSRF or leaked credential in the app hands over the whole account: data, infrastructure and billing. Start from nothing and add the specific actions on the specific resources the code calls (`s3:GetObject` on one bucket's prefix, not `s3:*` on `*`). IAM Access Analyzer can generate a policy from CloudTrail activity, and its last-accessed data shows permissions that are never used.
+
+> [!deep] How AWS evaluates a request
+> For every API call, AWS gathers all applicable policies: identity policies on the user or role, resource policies (bucket policies, key policies), permission boundaries, session policies, and service control policies from Organizations. Evaluation starts from an implicit **deny**. Any explicit `Deny` anywhere wins immediately. Otherwise the request needs an `Allow`, and every **limiting** layer (SCPs, permission boundaries, session policies) must also allow it. Within one account, an Allow in either the identity policy or the resource policy is enough; across accounts, **both** sides must allow it. `AccessDenied` messages now often say which policy type denied the request, which narrows the search.
+
 ## Common mistakes
 
 > [!mistake] Sharing one role across components
@@ -591,4 +597,10 @@ ECS tasks principal
     }
   ]
 }
+:::
+
+:::reading
+- [Policy evaluation logic](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_evaluation-logic.html) in the IAM user guide.
+- [Security best practices in IAM](https://docs.aws.amazon.com/IAM/latest/UserGuide/best-practices.html).
+- [IAM Access Analyzer policy generation](https://docs.aws.amazon.com/IAM/latest/UserGuide/access-analyzer-policy-generation.html).
 :::

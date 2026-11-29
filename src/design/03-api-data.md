@@ -3,6 +3,7 @@ id: design-api-data
 title: APIs, IDs & data models
 summary: Designing a clean external API, choosing REST, gRPC or GraphQL, pagination, idempotency and optimistic concurrency, generating unique IDs (auto-increment, UUIDs, Snowflake-style, base62 codes, random codes with retries), and modeling the data for the access patterns.
 minutes: 45
+requires: design-estimation, fastapi-http
 ---
 > [!project] Taskboard, step 3: API, IDs and schema
 > This step pins down Taskboard's contract with the world at scale: its endpoints, how tasks get unique IDs without one central counter, how invite links get short unguessable codes, and the table that stores tasks.
@@ -140,6 +141,12 @@ CREATE INDEX tasks_board ON tasks (board_id, status, updated_at);
 `CREATE TABLE` defines the columns and their types (`BIGINT` is a 64-bit integer, `VARCHAR(200)` text of up to 200 characters); `NOT NULL` makes a column required; `PRIMARY KEY` makes it the unique identifier. `CREATE INDEX name ON table (columns)` builds a sorted lookup structure, so the database finds "board 12, status doing" without scanning every task. (The SQL track covers these statements in depth in lessons 14 and 15.)
 
 What's deliberately **not** here: a "view count" column updated on every board load. At 30,000 reads/s, that would turn every read into a write on the hottest rows. Counters and activity go elsewhere (lesson 7).
+
+> [!whynot] Why not GraphQL for every API?
+> GraphQL lets clients ask for exactly the fields they need in one round trip, which is excellent for varied front-ends over rich data. It also moves complexity to the server: every query shape must be authorized and kept affordable (depth and cost limits), HTTP caching of `GET` responses mostly disappears, and N+1 data loading needs batching tools. REST stays simpler for resource-oriented APIs and public integrations; gRPC suits fast internal service-to-service calls with strict schemas. Pick per audience: many systems use REST externally and gRPC internally.
+
+> [!deep] Snowflake ids: unique without coordination
+> Twitter's **Snowflake** scheme packs a 64-bit id from a timestamp (milliseconds since a custom epoch, 41 bits), a machine or worker id (10 bits) and a per-millisecond sequence number (12 bits). Every server generates ids independently with no database round trip, ids are unique as long as worker ids are unique, and they sort roughly by creation time, which keeps B-tree inserts local and makes "newest first" cheap. The costs: you must assign worker ids reliably, and clocks moving backwards must be handled (wait, or refuse). UUIDv7 applies the same time-ordered idea to 128-bit UUIDs.
 
 :::quiz
 q: Two teammates edit the same task. With optimistic concurrency, what happens to the second save?
@@ -298,7 +305,7 @@ lang: sql
 file: schema.sql
 path: docs/design/schema.sql
 ---
-Write the lesson's `CREATE TABLE tasks` with these columns: `id BIGINT PRIMARY KEY`, `workspace_id BIGINT NOT NULL`, `board_id BIGINT NOT NULL`, `title VARCHAR(200) NOT NULL`, `status VARCHAR(10) NOT NULL`, `assignee_id BIGINT`, `version INT NOT NULL`, `updated_at TIMESTAMP NOT NULL`. Then add the index `tasks_board` on `(board_id, status, updated_at)`.
+Write the `CREATE TABLE tasks` statement for Taskboard's SQL database with these columns: `id BIGINT PRIMARY KEY`, `workspace_id BIGINT NOT NULL`, `board_id BIGINT NOT NULL`, `title VARCHAR(200) NOT NULL`, `status VARCHAR(10) NOT NULL`, `assignee_id BIGINT`, `version INT NOT NULL`, `updated_at TIMESTAMP NOT NULL`. Then add the index `tasks_board` on `(board_id, status, updated_at)`.
 ---starter
 -- Taskboard schema
 ---rule
@@ -360,4 +367,10 @@ Ana and Ben both open task TB-1042 at version 3. Ana saves first. Ben then sends
 412
 ---explain
 Ana's save made the task version 4, so Ben's precondition (version 3) no longer holds.
+:::
+
+:::reading
+- [Google API design guide](https://cloud.google.com/apis/design) and [Microsoft REST API guidelines](https://github.com/microsoft/api-guidelines).
+- [RFC 9562: UUIDs, including version 7](https://www.rfc-editor.org/rfc/rfc9562.html).
+- [gRPC introduction](https://grpc.io/docs/what-is-grpc/introduction/) and [GraphQL learn](https://graphql.org/learn/).
 :::

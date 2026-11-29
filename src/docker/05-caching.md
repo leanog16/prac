@@ -166,6 +166,12 @@ Swap the order (`COPY . .` first) and every code edit invalidates the `pip insta
 > [!plain] In plain English
 > Each Dockerfile instruction makes a layer. Docker reuses layers from last time until it hits the first line whose inputs changed; from there on, everything is rebuilt.
 
+> [!whynot] Why not `--no-cache` on every build to be safe?
+> The cache is safe: a layer is reused only when its instruction and everything before it (including the checksums of copied files) are unchanged. Disabling it makes every build reinstall every dependency, which is slow and makes builds less reproducible, because `apt-get update` or an unpinned `pip install` fetches whatever is newest that minute. Use `--no-cache` (or `--pull` to refresh the base image) deliberately, for example in a scheduled build that picks up security patches, and pin versions so rebuilds are predictable.
+
+> [!deep] How the cache decides: checksums, not timestamps
+> For `RUN`, the cache key is the instruction's text plus the parent layer: if those match a previous build, the layer is reused without running the command (so `RUN apt-get update` can serve stale package lists forever, which is why it's combined with `install` in one `RUN`). For `COPY` and `ADD`, Docker computes a checksum of the copied files' **contents** and metadata (not their modification times), so touching a file doesn't bust the cache but changing a byte does. A cache miss invalidates every later instruction in that stage. In CI, where each runner starts empty, export the cache to a registry or the CI cache (`--cache-to`/`--cache-from`).
+
 ## Common mistakes
 
 > [!mistake] Deleting secrets in a later layer
@@ -396,7 +402,19 @@ level: 3
 title: How many rebuild?
 mode: answer
 ---
-Same Dockerfile as the previous exercise. This time you add a dependency to `package.json`. How many of the 6 instructions after `FROM` are re-executed (not cached)?
+Take this Dockerfile, with a warm build cache from an earlier build:
+
+```dockerfile
+FROM node:20-slim
+WORKDIR /app
+COPY package.json .
+RUN npm install
+COPY src ./src
+RUN npm run build
+CMD ["node", "dist/server.js"]
+```
+
+This time you add a dependency to `package.json` and rebuild. How many of the 6 instructions after `FROM` are re-executed (not cached)? Answer with a number.
 ---answer
 5
 ---hint
@@ -431,6 +449,7 @@ README.md
 id: proj-dk-05-order
 level: 3
 title: "Project 5b: fix the cache order"
+debug: true
 mode: code
 lang: dockerfile
 file: Dockerfile
@@ -459,4 +478,10 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+:::
+
+:::reading
+- [Docker build cache](https://docs.docker.com/build/cache/) and [optimizing builds with cache management](https://docs.docker.com/build/cache/optimize/).
+- [Multi-stage builds](https://docs.docker.com/build/building/multi-stage/) in the Docker docs.
+- [.dockerignore files](https://docs.docker.com/build/concepts/context/#dockerignore-files).
 :::

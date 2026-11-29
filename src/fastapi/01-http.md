@@ -137,6 +137,12 @@ Content-Type: application/json
 > [!plain] In plain English
 > HTTP is a conversation: the client sends a **request** (method, URL, headers, maybe a body), the server sends back a **response** (status code, headers, maybe a body). JSON is just the text format for the bodies.
 
+> [!whynot] Why not use `POST` for everything, like many RPC-style APIs?
+> You can, and some APIs (GraphQL, gRPC over HTTP) deliberately do. But for a REST API, using methods for their meaning buys you things for free: `GET` responses can be **cached** by browsers, CDNs and proxies; `GET`, `PUT` and `DELETE` are **idempotent**, so clients and load balancers may retry them safely after a timeout; and anyone reading `DELETE /tasks/42` knows what it does without documentation. With everything as `POST`, every one of those guarantees has to be rebuilt by hand.
+
+> [!deep] What happens on the wire
+> An HTTP/1.1 request is plain text over a TCP connection (inside TLS for HTTPS): a request line (`GET /tasks?status=open HTTP/1.1`), headers, a blank line and an optional body. Connections are kept alive and reused for many requests. **HTTP/2** keeps the same methods, headers and status codes but sends them as binary frames, compresses headers, and multiplexes many requests over one connection at once. **HTTP/3** runs that over QUIC (on UDP) so one lost packet doesn't stall every stream. Your FastAPI code doesn't change: the server (uvicorn) and any proxy in front handle the protocol, and your app sees one request at a time.
+
 ## Common mistakes
 
 > [!mistake] 200 for everything
@@ -245,7 +251,7 @@ level: 2
 title: Design the request
 mode: answer
 ---
-Write the method and path (no host) to list the comments of blog post 15, e.g. `GET /something`.
+Write the method and path (no host) to list the comments of blog post 15, e.g. `GET /something`. Name the collections `posts` and `comments`.
 ---answer
 GET /posts/15/comments
 ---solution
@@ -345,4 +351,10 @@ mode: answer
 204
 ---solution
 204
+:::
+
+:::reading
+- [HTTP overview](https://developer.mozilla.org/en-US/docs/Web/HTTP/Overview), [methods](https://developer.mozilla.org/en-US/docs/Web/HTTP/Methods) and [status codes](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status) on MDN.
+- [RFC 9110: HTTP semantics](https://www.rfc-editor.org/rfc/rfc9110.html), the specification of methods, idempotency and status codes.
+- [Zalando RESTful API guidelines](https://opensource.zalando.com/restful-api-guidelines/), a widely used API style guide.
 :::

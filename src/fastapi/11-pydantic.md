@@ -234,6 +234,12 @@ A client sending `{"title": "  Fix login  ", "tags": ["Bug", "bug ", "UI"]}` get
 > [!plain] In plain English
 > Validators are methods Pydantic calls while building the model. They can reject the value (raise `ValueError`, which becomes a 422) or clean it up (return a new value).
 
+> [!whynot] Why not validate business rules in the endpoint instead of the model?
+> Rules about the **shape** of data (a due date can't be before the start date; tags are lowercase and unique) belong in the model, because the model is reused by every endpoint, test and script that creates that object, and validation errors come back as structured 422s automatically. Rules that need **state** (is this username taken? can this user move this task?) need the database or the current user, and belong in the service layer, not in validators.
+
+> [!deep] Before, after, wrap: the validator pipeline
+> For each field, Pydantic runs **before** validators on the raw input, then its own type validation and coercion (in Rust), then **after** validators on the typed value; a **wrap** validator surrounds the core step and can call it or skip it. Model validators with `mode="before"` see the raw input dict (good for reshaping input), and with `mode="after"` see the fully built model (good for cross-field rules). Validators raise `ValueError` or `AssertionError`, which Pydantic turns into entries in the error list with the field's location, so a model can report several problems at once.
+
 ## Common mistakes
 
 > [!mistake] Validators with side effects
@@ -724,4 +730,9 @@ class TaskUpdate(BaseModel):
         if self.status == "done" and not self.completion_note:
             raise ValueError("completion_note is required when status is done")
         return self
+:::
+
+:::reading
+- [Validators](https://docs.pydantic.dev/latest/concepts/validators/), [aliases](https://docs.pydantic.dev/latest/concepts/alias/) and [unions](https://docs.pydantic.dev/latest/concepts/unions/) in the Pydantic docs.
+- [Configuration (model_config)](https://docs.pydantic.dev/latest/api/config/).
 :::

@@ -165,6 +165,12 @@ def create_task(data: TaskCreate):
 > [!plain] In plain English
 > A Pydantic model is a class that says "valid data looks like this". FastAPI uses it to check incoming JSON, to shape outgoing JSON, and to document both in `/docs`.
 
+> [!whynot] Why not accept and return a plain `dict`?
+> A `dict` parameter accepts anything: missing fields, wrong types and extra keys all reach your code, and you validate by hand (or not at all). Returning a dict means any field you add internally (a password hash, an internal flag) leaks out. Pydantic models declare the contract once: input is validated with precise 422 errors, output is filtered through `response_model`, and the OpenAPI docs show clients exactly what to send and expect. Separate input and output models (`TaskCreate`, `TaskOut`) are what keep server-set fields like `id` out of client hands.
+
+> [!deep] pydantic-core: validation in Rust
+> Pydantic v2 compiles each model into a validation schema executed by **pydantic-core**, written in Rust, which is why v2 is roughly 5 to 50 times faster than v1. Validation runs in **lax** mode by default: it converts compatible input (`"5"` to `5`, `"true"` to `True`, an ISO string to a `datetime`), which suits JSON from forms and query strings. **Strict** mode (`strict=True` per field or model) accepts only exact types. Serialization (`model_dump`, `model_dump_json`) also runs in Rust, and FastAPI uses the same machinery to filter responses through `response_model`.
+
 ## Common mistakes
 
 > [!mistake] One model for everything
@@ -531,7 +537,18 @@ level: 3
 title: Predict: lax conversion
 mode: answer
 ---
-Same `Task` model. The client sends `{"title": "deploy", "done": "true"}` (note the **string** `"true"`). What JSON comes back?
+```python
+class Task(BaseModel):
+    title: str
+    done: bool = False
+    tags: list[str] = []
+
+@app.post("/tasks")
+def add(task: Task):
+    return task
+```
+
+The client sends `{"title": "deploy", "done": "true"}` (note the **string** `"true"`). What JSON comes back?
 ---answer
 {"title": "deploy", "done": true, "tags": []}
 ---solution
@@ -669,9 +686,26 @@ level: 2
 title: "Project 5c: predict the validation"
 mode: answer
 ---
-With the models above, a client sends `POST /tasks` with `{"title": "Ship it", "priority": 9}`. What status code comes back?
+Taskboard's models (from the previous step) are:
+
+```python
+class TaskBase(BaseModel):
+    title: str = Field(min_length=1, max_length=120)
+    description: str = ""
+    priority: int = Field(default=3, ge=1, le=5)
+
+class TaskCreate(TaskBase):
+    pass
+```
+
+`POST /tasks` takes a `TaskCreate` body. A client sends `{"title": "Ship it", "priority": 9}`. What status code comes back?
 ---answer
 422
 ---solution
 422
+:::
+
+:::reading
+- [Request body](https://fastapi.tiangolo.com/tutorial/body/) and [response model](https://fastapi.tiangolo.com/tutorial/response-model/) in the FastAPI tutorial.
+- [Pydantic models](https://docs.pydantic.dev/latest/concepts/models/) and [fields](https://docs.pydantic.dev/latest/concepts/fields/) in the Pydantic docs.
 :::

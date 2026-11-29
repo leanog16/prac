@@ -104,6 +104,12 @@ Compared with the anti-join from lesson 8, `EXCEPT` is shorter but compares **wh
 > [!plain] In plain English
 > Joins glue tables **side by side** (more columns). Set operations stack results **on top of each other** (more rows) or compare them.
 
+> [!whynot] Why not `UNION` by default, just to be safe?
+> `UNION` removes duplicates, which means sorting or hashing the whole combined result. If the two halves can't overlap (different tables, or disjoint conditions), or you actually want every row (for counting afterwards), that work is wasted, and on big results it's the slowest part of the query. Use `UNION ALL` unless you need duplicates removed, and say so in a comment when you do.
+
+> [!deep] Set operations and duplicates: bags, not sets
+> Relational theory deals in **sets**, but SQL tables are **bags** (multisets): the same row can appear twice. `UNION`, `INTERSECT` and `EXCEPT` return sets, removing duplicates; the standard also defines `INTERSECT ALL` and `EXCEPT ALL`, which keep multiplicities (if a row appears 3 times on the left and once on the right, `EXCEPT ALL` keeps 2). PostgreSQL supports them; SQLite supports only `UNION ALL`. Column names come from the first query, types are reconciled across the halves, and `ORDER BY` applies to the combined result, not to each half.
+
 ## Common mistakes
 
 > [!mistake] Columns in the wrong order
@@ -261,4 +267,9 @@ path: db/reports/10-never-assigned.sql
 Using `EXCEPT`, return the `member_id` of members who have **never** been assigned a task.
 ---solution
 SELECT member_id FROM members EXCEPT SELECT assignee_id FROM tasks;
+:::
+
+:::reading
+- [Compound SELECT statements](https://www.sqlite.org/lang_select.html#compound) in the SQLite documentation.
+- [Combining queries: UNION, INTERSECT, EXCEPT](https://www.postgresql.org/docs/current/queries-union.html) in the PostgreSQL manual.
 :::

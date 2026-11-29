@@ -127,6 +127,12 @@ System.out.println(api);     // Task[TB-101, Write API]
 
 `@Override` asks the compiler to check you really are replacing an inherited method (lesson 4 explains inheritance). A typo like `tostring` would then be a compile error instead of a silent bug.
 
+> [!whynot] Why not make everything `static` to avoid creating objects?
+> Static methods and fields belong to the class, so there's exactly one copy of the state for the whole program: two boards can't each have their own tasks, tests interfere with each other through shared state, and you can't substitute a different implementation (static calls can't be overridden or injected). Use static for pure helpers with no state (`Math.max`) and constants; model everything with identity and state as objects.
+
+> [!deep] Where objects live: stack, heap and garbage collection
+> Local variables live in the current method's **stack frame** and disappear when it returns; objects created with `new` live on the **heap**, and a variable of a class type holds only a reference to one. The **garbage collector** frees heap objects that are no longer reachable from any live reference. Modern collectors (G1 by default, ZGC and Shenandoah for low pause times) are **generational**: most objects die young, so new objects are allocated in a young region that's collected often and cheaply, and the few long-lived survivors are promoted to an old region collected less often. You never free memory by hand; you just stop referring to objects.
+
 :::quiz
 q: What does `new Task(...)` do?
 + creates a new object in memory, runs the constructor, and returns a reference to it
@@ -269,7 +275,7 @@ a.pickUp();
 System.out.println(a.available + " " + b.available + " " + (a == b));
 ```
 
-What does it print?
+Assume the `Task` class from this lesson: it has a package-private `boolean available` field that starts as `true`, and `pickUp()` sets it to `false`. What does the code above print?
 ---answer
 false true false
 ---solution
@@ -411,4 +417,9 @@ public class Main {
         System.out.println(api.available);
     }
 }
+:::
+
+:::reading
+- [Classes and objects](https://docs.oracle.com/javase/tutorial/java/javaOO/index.html) in the Java tutorials.
+- [Introduction to garbage collection tuning](https://docs.oracle.com/en/java/javase/21/gctuning/introduction-garbage-collection-tuning.html) in Oracle's HotSpot GC guide.
 :::

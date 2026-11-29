@@ -182,6 +182,12 @@ public record TaskResponse(long id, String key, String title, String assignee, i
 > [!plain] In plain English
 > A controller method is "when this HTTP request arrives, call this Java method". Spring turns the incoming JSON into a record for you, and turns whatever you return back into JSON.
 
+> [!whynot] Why not return `String` JSON built by hand?
+> Hand-built JSON breaks on the first quote or newline in a value, can't be validated, and turns every field rename into a string search. Returning objects (records work well) lets Jackson serialize them correctly, with consistent date formats and null handling configured once, and lets tests and API docs (springdoc-openapi) see the real types. `ResponseEntity` adds status codes and headers when you need them.
+
+> [!deep] One request through Spring MVC
+> The embedded Tomcat accepts the connection and hands the request to Spring's **DispatcherServlet**. It asks the handler mappings which controller method matches (by path, method, headers and content type), then **argument resolvers** build the method's parameters: `@PathVariable` and `@RequestParam` from the URL with type conversion, `@RequestBody` by passing the body to an `HttpMessageConverter` (Jackson for JSON). After the method returns, a converter chosen by the request's `Accept` header serializes the result. Exceptions go to `@ExceptionHandler`/`@ControllerAdvice` resolvers. With classic Spring MVC, each request occupies one thread for its whole duration; enabling **virtual threads** (`spring.threads.virtual.enabled=true`, Java 21) makes those threads cheap.
+
 ## Common mistakes
 
 > [!mistake] Business logic in controllers
@@ -741,4 +747,10 @@ public class TaskController {
         tasks.remove(id);
     }
 }
+:::
+
+:::reading
+- [Spring Web MVC: annotated controllers](https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller.html).
+- [DispatcherServlet](https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-servlet.html) in the Spring Framework reference.
+- [Building a RESTful web service](https://spring.io/guides/gs/rest-service/), the official getting-started guide.
 :::

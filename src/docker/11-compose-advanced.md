@@ -253,6 +253,12 @@ secrets:
 > [!plain] In plain English
 > The base file says what Taskboard **is**; each extra file says how it runs **in one place**. Compose merges them in order, later files winning.
 
+> [!whynot] Why not keep separate, complete Compose files per environment?
+> Three full copies of the same file drift: someone adds a service or an environment variable to `compose.dev.yaml` and forgets `compose.prod.yaml`, and the environments quietly diverge. A **base file plus small overrides** keeps what's shared in one place and makes each environment's differences short and reviewable. `docker compose config` prints the merged result, so you can see exactly what will run.
+
+> [!deep] How Compose merges multiple files
+> With `-f compose.yaml -f compose.prod.yaml`, later files are merged into earlier ones key by key. Single values (like `image` or `command`) are **replaced**; maps (like `environment` and `labels`) are **merged** by key; some lists (like `ports` and `expose`) are **concatenated**, which surprises people who expect an override to replace the dev ports. Compose provides `!reset` to clear an inherited value and `!override` to replace a whole list or map. Without `-f`, Compose automatically loads `compose.override.yaml` on top of `compose.yaml` if it exists, which is the usual place for local development settings.
+
 ## Common mistakes
 
 > [!mistake] Committing the secrets file
@@ -591,4 +597,9 @@ services:
 secrets:
   db_password:
     file: ./secrets/db_password.txt
+:::
+
+:::reading
+- [Merge Compose files](https://docs.docker.com/compose/how-tos/multiple-compose-files/merge/) and [use profiles](https://docs.docker.com/compose/how-tos/profiles/).
+- [Secrets in Compose](https://docs.docker.com/compose/how-tos/use-secrets/) and [Compose Watch](https://docs.docker.com/compose/how-tos/file-watch/).
 :::

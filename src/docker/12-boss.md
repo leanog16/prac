@@ -42,6 +42,12 @@ Symptom: `curl localhost:8000/health` → `Connection refused`.
 
 Write the four steps down every time: **observe → hypothesize → confirm → fix and verify**. Jumping straight to "fix" usually means changing three things at once and not knowing which one mattered.
 
+> [!whynot] Why not restart the container and hope?
+> A restart often makes a problem disappear for a while and destroys the evidence: logs from the failed container, its exit code, its filesystem state. Before restarting, capture `docker ps -a` (exit code), `docker logs`, `docker inspect` (state, OOMKilled, config) and `docker events` around the failure. Then fix the cause in the image or configuration. A restart policy is a safety net for transient failures, not a fix for a container that crashes every time.
+
+> [!deep] Debugging a container that has no shell
+> Minimal and distroless images often have no `sh`, `curl` or `ps`, so `docker exec` has nothing to run. Options: `docker debug` (Docker Desktop) or `docker run --rm -it --pid=container:app --network=container:app nicolaka/netshoot` to start a tool-filled container that **shares** the target's process and network namespaces, so you can inspect its processes and test its network from the inside; `docker cp` to pull files out; and `docker run --entrypoint` to start the image with a different command. Kubernetes has the same idea as ephemeral debug containers (`kubectl debug`).
+
 :::exercise
 id: db-port-clash
 level: 3
@@ -146,6 +152,7 @@ tests/
 id: db-user-missing
 level: 3
 title: unable to find user
+debug: true
 mode: file
 file: Dockerfile
 cwd: /home/student/hello
@@ -175,6 +182,7 @@ CMD ["python", "app.py"]
 id: db-separate-networks
 level: 4
 title: Services that can't see each other
+debug: true
 mode: file
 file: compose.yaml
 cwd: /home/student/fastapi-app
@@ -228,6 +236,7 @@ networks:
 id: db-compose-db-crash
 level: 3
 title: The database keeps exiting
+debug: true
 mode: file
 file: compose.yaml
 cwd: /home/student/fastapi-app
@@ -291,6 +300,7 @@ mode: answer
 id: db-multi-fix
 level: 4
 title: Three bugs, one Dockerfile
+debug: true
 mode: file
 file: Dockerfile
 cwd: /home/student/fastapi-app
@@ -328,6 +338,7 @@ CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
 id: proj-dk-12-wrong-module
 level: 4
 title: "Project 12: the API that won't start"
+debug: true
 mode: file
 file: Dockerfile
 cwd: /home/student/taskboard
@@ -360,6 +371,7 @@ CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
 id: proj-dk-12-db-host
 level: 4
 title: "Project 12b: the API can't find the database"
+debug: true
 mode: file
 file: compose.yaml
 cwd: /home/student/taskboard
@@ -415,4 +427,10 @@ docker run --rm taskboard:fixed ls -a /app
 echo ".env" > .dockerignore
 docker build -t taskboard:fixed .
 docker run --rm taskboard:fixed ls -a /app
+:::
+
+:::reading
+- [docker container logs](https://docs.docker.com/reference/cli/docker/container/logs/), [inspect](https://docs.docker.com/reference/cli/docker/inspect/) and [events](https://docs.docker.com/reference/cli/docker/system/events/) in the CLI reference.
+- [netshoot](https://github.com/nicolaka/netshoot): a container full of network troubleshooting tools.
+- [Troubleshoot the Docker daemon](https://docs.docker.com/engine/daemon/troubleshoot/).
 :::

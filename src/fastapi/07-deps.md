@@ -165,6 +165,12 @@ Note the two different questions: **authentication** ("who are you?", answered b
 > [!plain] In plain English
 > A dependency is a function FastAPI runs before your endpoint to prepare something it needs: the current user, a database session, pagination settings. You declare it once and reuse it everywhere.
 
+> [!whynot] Why not just import a global database session or current user?
+> A global is shared by every request, so concurrent requests step on each other's transactions, and tests can't swap it without monkeypatching. A dependency is created **per request** (and cleaned up after it with `yield`), is declared in the signature so readers see what an endpoint needs, can depend on other dependencies (current user → session → settings), and can be replaced in tests with `app.dependency_overrides`. It's the same reason Spring injects beans instead of using static singletons.
+
+> [!deep] How dependencies are resolved and cached
+> For each request FastAPI walks the dependency graph of the endpoint. Each dependency's own parameters are resolved the same way (path, query, body, or further dependencies), recursively. Within one request a dependency is **cached by default**: if `get_session` is needed by the endpoint and by `get_current_user`, it runs once and both get the same session (use `Depends(f, use_cache=False)` to opt out). `yield` dependencies run their code up to `yield` before the endpoint, and the part after `yield` after the response is produced, in reverse order, like nested `with` blocks; that's where sessions are closed and transactions committed or rolled back.
+
 ## Common mistakes
 
 > [!mistake] Trusting a user id from the client
@@ -457,7 +463,9 @@ level: 3
 title: Predict: which check fails first?
 mode: answer
 ---
-Using the `get_token → get_current_user → require_admin` chain from the lesson, a request to an admin route arrives **with no Authorization header**. What status code comes back?
+An admin router is protected by a chain of three dependencies: `get_token` reads the `Authorization` header and raises **401** if it's missing or isn't `Bearer …`; `get_current_user` depends on `get_token`, looks the token up and raises **401** for an unknown token; `require_admin` depends on `get_current_user` and raises **403** unless the user's role is `admin`.
+
+A request to an admin route arrives **with no Authorization header**. What status code comes back?
 ---answer
 401
 ---solution
@@ -574,4 +582,9 @@ def delete_task(task_id: int, user: CurrentUser):
     if task["owner"] != user["name"]:
         raise HTTPException(status_code=403, detail="Only the owner can delete this task")
     del TASKS[task_id]
+:::
+
+:::reading
+- [Dependencies](https://fastapi.tiangolo.com/tutorial/dependencies/) and [dependencies with yield](https://fastapi.tiangolo.com/tutorial/dependencies/dependencies-with-yield/) in the FastAPI tutorial.
+- [Security first steps](https://fastapi.tiangolo.com/tutorial/security/first-steps/) and the OAuth2 password flow.
 :::

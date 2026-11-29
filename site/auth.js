@@ -5,6 +5,10 @@
   const username = $('auth-username'), password = $('auth-password'), confirm = $('auth-confirm');
   const error = $('auth-error');
   let mode = 'signin', user = null, pending = Promise.resolve();
+  // Everything saved per account; "progress" and the rest of the browser's own work are
+  // copied up when an account is new (see below).
+  const KEYS = ['progress', 'drafts', 'project', 'notes', 'bookmarks', 'srs', 'activity'];
+  const MIGRATE = KEYS.filter(k => k !== 'project');
   window.pracStoragePrefix = 'pj:';
   function accountPrefix(name) { return 'pj:user:' + name.toLowerCase() + ':'; }
   function saveRemote(key, value) {
@@ -61,7 +65,7 @@
       const data = await api(mode, post({ username: username.value, password: password.value, confirmPassword: confirm.value }));
       setUser(data.username);
       if (mode === 'signup') {
-        for (const key of ['progress', 'drafts']) {
+        for (const key of MIGRATE) {
           const saved = localStorage.getItem('pj:' + key);
           if (saved) await saveRemote(key, JSON.parse(saved));
         }
@@ -79,12 +83,18 @@
         const data = await api('data');
         // Migrate existing browser work when an account has not saved anything yet.
         if (data.progress === undefined && data.drafts === undefined) {
-          for (const key of ['progress', 'drafts']) {
+          for (const key of MIGRATE) {
             const saved = localStorage.getItem('pj:' + key);
             if (saved) { data[key] = JSON.parse(saved); await saveRemote(key, data[key]); }
           }
         }
-        for (const key of ['progress', 'drafts', 'project']) {
+        // Study data added later (notes, review cards…) is copied up once per key for existing accounts.
+        for (const key of ['notes', 'bookmarks', 'srs', 'activity']) {
+          if (data[key] !== undefined) continue;
+          const saved = localStorage.getItem('pj:' + key);
+          if (saved) { data[key] = JSON.parse(saved); await saveRemote(key, data[key]); }
+        }
+        for (const key of KEYS) {
           if (data[key] !== undefined) localStorage.setItem(window.pracStoragePrefix + key, JSON.stringify(data[key]));
           else localStorage.removeItem(window.pracStoragePrefix + key);
         }

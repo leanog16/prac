@@ -210,6 +210,12 @@ The cache key includes a hash of the requirements files: unchanged requirements 
 > [!plain] In plain English
 > A matrix runs the same job several times with different settings; a service container is an extra container (like a database) running next to the job; a cache saves downloads between runs.
 
+> [!whynot] Why not commit dependencies (like `node_modules` or a virtualenv) to make CI faster?
+> It makes the repository huge, every dependency update a giant diff, and platform-specific binaries (compiled for macOS on a developer's machine) break on Linux runners. A **lockfile** plus a **dependency cache** keyed on the lockfile's hash gives the same speed: the first run downloads, later runs restore the cache in seconds, and a lockfile change automatically produces a fresh cache.
+
+> [!deep] How actions/cache keys work
+> A cache entry is saved under a **key** at the end of a job (only if the job succeeds and the key didn't already exist; entries are immutable). On restore, the exact key is tried first, then each `restore-keys` prefix in order, picking the most recent entry that matches, which gives a partial hit you can top up. Keys like `pip-${{ runner.os }}-${{ hashFiles('requirements.txt') }}` change exactly when the dependencies do. Caches are scoped to branches: a PR can read caches from its base branch, but not from other PR branches, and old entries are evicted when a repository passes its storage limit.
+
 ## Common mistakes
 
 > [!mistake] Testing only the newest Python
@@ -789,4 +795,9 @@ jobs:
         with:
           name: test-report
           path: reports/
+:::
+
+:::reading
+- [Caching dependencies](https://docs.github.com/en/actions/writing-workflows/choosing-what-your-workflow-does/caching-dependencies-to-speed-up-workflows) and [using a matrix](https://docs.github.com/en/actions/writing-workflows/choosing-what-your-workflow-does/running-variations-of-jobs-in-a-workflow).
+- [Service containers](https://docs.github.com/en/actions/use-cases-and-examples/using-containerized-services/about-service-containers) and [storing workflow data as artifacts](https://docs.github.com/en/actions/writing-workflows/choosing-what-your-workflow-does/storing-and-sharing-data-from-a-workflow).
 :::

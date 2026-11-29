@@ -134,6 +134,12 @@ static void addDefaults(List<? super Task> target) { ... }           // put Task
 
 The rule of thumb is **PECS**: Producer `extends`, Consumer `super`.
 
+> [!whynot] Why not use `ArrayList` for everything?
+> `ArrayList` is the right default for ordered data, but `list.contains(x)` and `list.remove(x)` are O(n): inside a loop over another list, that's O(n²). Use a `HashSet` for membership and uniqueness, a `HashMap` for lookup by key, `ArrayDeque` for queues and stacks, and `TreeMap` when you need sorted keys or ranges. Choosing by the operations you perform most is the same reasoning as the Data Structures track.
+
+> [!deep] Fail-fast iterators
+> `ArrayList`, `HashMap` and most other collections keep a **modification count** that increases on every structural change. An iterator records it when created and checks it on every `next()`; if the collection changed through anything other than the iterator itself, it throws `ConcurrentModificationException` immediately rather than continuing with undefined behaviour. That's why removing inside a for-each loop fails, and why `iterator.remove()` and `removeIf` work. The check is best-effort, not a thread-safety mechanism: for concurrent access use `ConcurrentHashMap` or `CopyOnWriteArrayList`, whose iterators are weakly consistent and never throw.
+
 :::quiz
 q: You need to check thousands of times whether a key is in the board. Which collection?
 - ArrayList<String>
@@ -173,12 +179,27 @@ why: Generics are invariant; wildcards express covariance safely.
 :::exercise
 id: jco-index
 level: 2
-title: Index tasks by ISBN
+title: Index tasks by key
 mode: code
 lang: java
 file: Index.java
 ---
 Write `static Map<String, Task> byKey(List<Task> tasks)` that builds a `HashMap` from each task's `getKey()` to the task, and returns it.
+
+The `Task` class from the project already exists:
+
+```java
+public class Task {
+    public Task(String key, String title, String assignee, int points)
+    public String getKey()
+    public String getTitle()
+    public String getAssignee()
+    public int getPoints()
+    public boolean isAvailable()   // true until pickUp() is called
+    public void pickUp()           // makes it unavailable; throws IllegalStateException if already taken
+    public void putBack()          // makes it available again
+}
+```
 ---starter
 import java.util.HashMap;
 import java.util.List;
@@ -218,11 +239,27 @@ public class Index {
 id: jco-remove
 level: 2
 title: Remove safely
+debug: true
 mode: code
 lang: java
 file: Column.java
 ---
 This method throws `ConcurrentModificationException`. Fix it with `removeIf`.
+
+The `Task` class from the project already exists:
+
+```java
+public class Task {
+    public Task(String key, String title, String assignee, int points)
+    public String getKey()
+    public String getTitle()
+    public String getAssignee()
+    public int getPoints()
+    public boolean isAvailable()   // true until pickUp() is called
+    public void pickUp()           // makes it unavailable; throws IllegalStateException if already taken
+    public void putBack()          // makes it available again
+}
+```
 ---starter
 import java.util.List;
 
@@ -300,6 +337,8 @@ file: Repository.java
 path: java/src/main/java/taskboard/Repository.java
 ---
 Write `public class Repository<T extends Identifiable>` with a `private final Map<String, T> items = new HashMap<>()`, `save(T item)` storing it under `item.getId()`, `Optional<T> findById(String id)` returning `Optional.ofNullable(items.get(id))`, and `List<T> findAll()` returning `List.copyOf(items.values())`.
+
+`Identifiable` is the interface `public interface Identifiable { String getId(); }`.
 ---starter
 import java.util.HashMap;
 import java.util.List;
@@ -387,4 +426,10 @@ public class AssignmentLog {
         return byMember.getOrDefault(memberId, List.of()).size();
     }
 }
+:::
+
+:::reading
+- [The collections framework tutorial](https://docs.oracle.com/javase/tutorial/collections/index.html).
+- [Java collections framework overview](https://docs.oracle.com/en/java/javase/21/core/java-collections-framework.html).
+- [Generics](https://docs.oracle.com/javase/tutorial/java/generics/index.html) in the Java tutorials.
 :::

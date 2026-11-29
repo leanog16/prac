@@ -139,6 +139,12 @@ head -3 access.anon.log
 > [!plain] In plain English
 > `sed` reads a file line by line, applies your edit commands to each line, and prints the result. Unless you ask for `-i`, the original file is never changed.
 
+> [!whynot] Why not edit config files on servers by hand, or with `sed -i` in a loop over machines?
+> A one-off `sed -i` is fine on your own machine. On servers, hand edits drift: nobody remembers which machine got which change, and a slightly wrong pattern silently edits the wrong line everywhere. Use configuration management or templates (Ansible, a Dockerfile, a config file generated from a template and checked into git), where the change is reviewed and repeatable. When you do script `sed -i`, keep a backup (`-i.bak`), match narrowly, and check the result with `diff`.
+
+> [!deep] How `sed -i` edits "in place"
+> sed is a **stream** editor: it can't modify a file in the middle. `sed -i` writes its output to a new temporary file in the same directory and then renames it over the original. That has consequences: the file gets a new inode (hard links to the old file still see the old content; programs holding the old file open keep reading the old version), ownership and permissions are copied but not always ACLs, and a symlink is replaced by a regular file unless you use `--follow-symlinks`. Also, `-i` behaves differently on macOS/BSD sed, which requires a suffix argument (`sed -i '' …`).
+
 ## Common mistakes
 
 > [!mistake] `sed -i` without a backup
@@ -207,7 +213,7 @@ sed 's/deploy/release/' notes.txt
 :::exercise
 id: sd-global
 level: 1
-title: Commas to tabs
+title: Commas to pipes
 ---
 Print `data/employees.csv` with **every** comma replaced by ` | ` (space, pipe, space).
 ---solution
@@ -347,4 +353,9 @@ Lines in `logs/app.log` can contain `user=NAME`. Print only the lines containing
 `sed -n` with the `p` flag prints only lines where a substitution happened.
 ---solution
 sed -nE 's/user=[a-z]+/user=***/gp' logs/app.log
+:::
+
+:::reading
+- [GNU sed manual](https://www.gnu.org/software/sed/manual/sed.html): commands, addresses and regular expressions.
+- [Sed one-liners explained](https://catonmat.net/sed-one-liners-explained-part-one), Peteris Krumins.
 :::

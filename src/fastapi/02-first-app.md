@@ -137,6 +137,12 @@ taskboard/
 └── requirements.txt
 ```
 
+> [!whynot] Why FastAPI rather than Flask or Django?
+> Flask is minimal and flexible but leaves validation, serialization and docs to extensions you choose and glue together. Django is a full framework (ORM, admin, templates, auth) that shines for server-rendered sites with a relational database. FastAPI focuses on **APIs**: type hints drive request parsing, validation, response shaping and OpenAPI docs, and it supports `async` natively. If you're building a JSON API, especially one with many endpoints and clients that need docs, FastAPI removes the most boilerplate. For a content-heavy website with an admin interface, Django is often the faster path.
+
+> [!deep] ASGI: how uvicorn talks to FastAPI
+> FastAPI is an **ASGI** application: an async callable `app(scope, receive, send)`. The server (uvicorn) handles sockets, parses HTTP, and calls your app with a `scope` dict describing the request (method, path, headers), then the app awaits `receive()` for body chunks and calls `send()` to emit the response start and body. FastAPI builds on **Starlette**, which implements routing, middleware and responses on top of ASGI, and adds dependency injection, validation via Pydantic and OpenAPI generation. ASGI is the async successor of WSGI (Flask, Django's traditional interface), which can only handle one request per worker thread at a time and has no support for WebSockets.
+
 ## Common mistakes
 
 > [!mistake] Two functions with the same name
@@ -573,4 +579,10 @@ def health():
 @app.get("/tasks")
 def list_tasks():
     return TASKS
+:::
+
+:::reading
+- [FastAPI tutorial: first steps](https://fastapi.tiangolo.com/tutorial/first-steps/).
+- [ASGI specification](https://asgi.readthedocs.io/en/latest/specs/main.html).
+- [Starlette](https://www.starlette.io/), the toolkit FastAPI is built on.
 :::

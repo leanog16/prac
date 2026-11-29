@@ -157,6 +157,12 @@ docker logs taskboard-db | tail -3
 
 Read the image's page on Docker Hub. Official images document their variables (`POSTGRES_PASSWORD` is **required** for `postgres`; without it the container exits immediately with an error in its logs). That's the most common reason a database container "won't start".
 
+> [!whynot] Why not `docker exec` into containers to fix things?
+> `docker exec -it app sh` is great for **looking**: reading files, checking environment variables, testing connectivity. Changing things there is a trap: the fix lives only in that container's writable layer, disappears the next time it's recreated, and isn't in the image anyone else runs. Treat containers as **disposable**: change the Dockerfile, the configuration or the Compose file, rebuild, and replace the container. If you find yourself exec-ing in to fix something, that's the bug report for your image.
+
+> [!deep] PID 1 and signals
+> The main process of a container runs as **PID 1** inside its PID namespace. PID 1 is special on Linux: the kernel doesn't apply default signal handlers to it, so a `SIGTERM` that would kill a normal process is ignored unless the program installs a handler. And PID 1 must reap orphaned child processes, or zombies accumulate. `docker stop` sends `SIGTERM`, waits 10 seconds, then sends `SIGKILL`. If your app is started through `sh -c` (the shell form of `CMD`), `sh` is PID 1 and usually doesn't forward the signal, so every stop takes the full 10 seconds. `docker run --init` adds a tiny init (tini) as PID 1 that forwards signals and reaps zombies.
+
 ## Common mistakes
 
 > [!mistake] Options after the image name
@@ -305,7 +311,7 @@ level: 2
 title: A custom ps table
 setup: docker run -d --name web -p 8080:80 nginx >/dev/null 2>&1; docker run -d --name cache redis:7-alpine >/dev/null 2>&1; docker run --name job alpine true >/dev/null 2>&1
 ---
-Three containers exist. Print **all** of them (running or not), one per line, as `NAME: STATUS`, using `--format`.
+Three containers exist. Print **all** of them (running or not), one per line, as `NAME: STATUS` (the container's name and its `Status` text, e.g. `web: Up 2 seconds`), using `--format`.
 ---solution
 docker ps -a --format '{{.Names}}: {{.Status}}'
 :::
@@ -418,4 +424,10 @@ docker ps --format '{{.Names}} {{.Status}}' | cut -d' ' -f1,2
 docker logs taskboard-db
 docker rm taskboard-db
 docker run -d --name taskboard-db -e POSTGRES_PASSWORD=devpass postgres:16
+:::
+
+:::reading
+- [docker container run](https://docs.docker.com/reference/cli/docker/container/run/) in the CLI reference.
+- [Running containers](https://docs.docker.com/engine/containers/run/): detached mode, restart policies, environment variables and resource options.
+- [Docker and the PID 1 zombie reaping problem](https://blog.phusion.nl/2015/01/20/docker-and-the-pid-1-zombie-reaping-problem/), Phusion.
 :::

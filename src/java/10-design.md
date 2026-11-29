@@ -156,6 +156,12 @@ class PlannerTest {
 > [!mistake] Patterns for their own sake
 > A `TaskFactoryFactory` for a class with one constructor is complexity, not design. Reach for a pattern when you feel the pain it solves: duplicated conditionals (Strategy), complicated construction (Builder, Factory), one change rippling into many classes (Observer).
 
+> [!whynot] Why not apply every design pattern you know?
+> Patterns are named solutions to specific problems, and each adds indirection. A factory for a class with one constructor, a strategy with one strategy, or an abstract base class with one subclass makes code harder to follow and to change, the opposite of the goal. Write the simple version first; introduce a pattern when the problem it solves actually appears (a second implementation, a variation point, a dependency you need to swap), and name it so readers recognize it.
+
+> [!deep] Where SOLID came from
+> Robert C. Martin collected the five principles in the early 2000s, and Michael Feathers coined the acronym; several are older. The **open/closed principle** comes from Bertrand Meyer (1988), the **Liskov substitution principle** from Barbara Liskov's 1987 keynote "Data Abstraction and Hierarchy" (formalized with Jeannette Wing in 1994: a subtype must keep the supertype's guarantees). Together they're heuristics for managing **coupling** (how much one module depends on another's details) and **cohesion** (how closely a module's parts belong together), the two forces that decide how expensive change is.
+
 :::quiz
 q: A class formats emails, applies assigning rules and writes CSV files. Which principle does it violate?
 + Single Responsibility
@@ -201,6 +207,14 @@ lang: java
 file: Planner.java
 ---
 Add the Observer pattern to `Planner`: a `private final List<AssignmentListener> listeners = new ArrayList<>()`, `public void addListener(AssignmentListener l)` that adds it, and in `assign(...)`, notify every listener with `onAssigned(assignment)` before returning the assignment.
+
+These already exist: `Assignment` (the object that `assign` returns) and
+
+```java
+public interface AssignmentListener {
+    void onAssigned(Assignment assignment);
+}
+```
 ---starter
 import java.util.ArrayList;
 import java.util.List;
@@ -252,6 +266,20 @@ lang: java
 file: ReminderService.java
 ---
 `ReminderService` creates its own `SmtpEmailSender`. Change it to receive a `Notifier` through its constructor (stored in a `private final Notifier notifier`) and call `notifier.send(email, text)`.
+
+The two types involved already exist:
+
+```java
+public interface Notifier {
+    void send(String address, String text);
+}
+
+public class SmtpEmailSender implements Notifier {
+    public SmtpEmailSender(String host) { ... }
+    public void send(String address, String text) { ... }
+    public void sendMail(String address, String text) { ... }   // the old method name
+}
+```
 ---starter
 public class ReminderService {
     private final SmtpEmailSender email = new SmtpEmailSender("smtp.taskboard.dev");
@@ -420,4 +448,10 @@ class PlannerTest {
         assertFalse(api.isAvailable());
     }
 }
+:::
+
+:::reading
+- *Design Patterns: Elements of Reusable Object-Oriented Software* (Gamma, Helm, Johnson and Vlissides), the original catalogue.
+- [Refactoring Guru: design patterns](https://refactoring.guru/design-patterns), with Java examples.
+- [JUnit 5 user guide](https://junit.org/junit5/docs/current/user-guide/).
 :::

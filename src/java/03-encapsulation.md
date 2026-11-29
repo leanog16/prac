@@ -146,6 +146,12 @@ A record gets `private final` fields, a constructor, accessors, `equals`, `hashC
 
 Packages group related classes and give them a namespace: `dev.taskboard.Task`. The folder structure matches the package (`dev/taskboard/Task.java`), and `import` brings classes from other packages into scope. Package-private (no modifier) is useful for helpers that only classes in the same package should use.
 
+> [!whynot] Why not generate a getter and setter for every field?
+> A public setter for every field is a public field with extra steps: any code can still put the object into an invalid state (`task.setStatus(null)`, `account.setBalance(-500)`). Encapsulation means exposing **operations** that keep the object valid (`task.assignTo(member)`, `account.withdraw(amount)` that checks the balance), and only the getters callers actually need. Fields that never change after construction should be `final` with no setter at all.
+
+> [!deep] Why immutable objects are thread-safe
+> The Java memory model doesn't guarantee that one thread sees another thread's writes in order, or at all, unless something creates a **happens-before** relationship (a lock, a `volatile` write and read, starting a thread). There's one special guarantee for `final` fields: once a constructor finishes, every thread that obtains a reference to the object sees the final fields' values as they were set in the constructor, without any synchronization (as long as `this` didn't escape during construction). So an object whose fields are all final, and that holds no mutable objects it exposes, can be shared freely between threads. That's what makes `String`, records and `java.time` types safe to share.
+
 :::quiz
 q: Where should a `Task` check that its key is valid?
 + in its constructor, so an invalid Task can never exist
@@ -445,4 +451,10 @@ public class Task {
         available = true;
     }
 }
+:::
+
+:::reading
+- [Controlling access to members of a class](https://docs.oracle.com/javase/tutorial/java/javaOO/accesscontrol.html).
+- [Records](https://dev.java/learn/records/) on dev.java.
+- *Effective Java* (Joshua Bloch), items 15 to 17: minimize accessibility and mutability.
 :::

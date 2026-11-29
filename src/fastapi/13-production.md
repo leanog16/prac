@@ -276,6 +276,12 @@ And the `get_current_user` dependency from step 8 changes from "look up an API k
 | serving | `uvicorn --workers N --proxy-headers`, no `--reload` |
 | docs | `/docs` disabled or protected in production |
 
+> [!whynot] Why not store JWTs in `localStorage`?
+> `localStorage` is readable by any JavaScript on the page, so a single cross-site scripting bug (or a compromised third-party script) can steal every user's token, and a stolen JWT works until it expires. An `HttpOnly`, `Secure`, `SameSite` cookie can't be read by JavaScript at all. For a browser front-end on the same site, a session or token in such a cookie (with CSRF protection where needed) is safer; keep bearer tokens in headers for non-browser clients like mobile apps and other services.
+
+> [!deep] What's inside a JWT and why it can be trusted
+> A JWT is three base64url parts separated by dots: a header (`{"alg": "HS256"}`), a payload of claims (`sub`, `exp`, `scope`…) and a signature over the first two. The payload is **encoded, not encrypted**: anyone can read it, so never put secrets in it. Trust comes from the signature: with HS256 the server verifies an HMAC using its secret key; with RS256 or ES256 it verifies with a public key, so other services can check tokens without being able to mint them. Always verify with an explicit list of allowed algorithms (the classic attack is a token claiming `alg: none`), and check `exp`, and `aud`/`iss` when tokens come from an identity provider.
+
 ## Common mistakes
 
 > [!mistake] Long-lived tokens with no way to revoke
@@ -792,4 +798,10 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+:::
+
+:::reading
+- [Security: OAuth2 with password and JWT](https://fastapi.tiangolo.com/tutorial/security/oauth2-jwt/) in the FastAPI docs.
+- [OWASP API Security Top 10](https://owasp.org/API-Security/editions/2023/en/0x11-t10/).
+- [Deployment concepts](https://fastapi.tiangolo.com/deployment/concepts/) and [server workers](https://fastapi.tiangolo.com/deployment/server-workers/) in the FastAPI docs.
 :::

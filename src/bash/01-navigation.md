@@ -189,6 +189,12 @@ pwd
 > [!plain] In plain English
 > The shell always has a **current directory**. Commands look for files there unless you give a path starting with `/` (absolute) or `~` (your home).
 
+> [!whynot] Why not just use a graphical file manager?
+> For browsing your own laptop, a file manager is fine. But servers, containers and CI runners have no desktop; the shell is the only interface. Commands are also **repeatable and composable**: what you typed once can go into a script, run on 200 machines, or be pasted into a ticket so someone else can reproduce exactly what you did. A click can't be piped into the next step.
+
+> [!deep] What happens when you press Enter
+> The shell reads your line, splits it into words, performs its expansions, then looks the command up: first as an alias or function, then as a **builtin** (`cd`, `echo`, `export`: these run inside the shell itself), then by searching each directory in `$PATH` for an executable file with that name. For an external program it calls `fork()` to create a copy of itself and `exec()` in the child to replace it with the program, then waits for it to finish and records its exit status. `cd` must be a builtin: a child process changing *its own* directory couldn't change the shell's. `type ls` and `type cd` show which kind a command is.
+
 ## Common mistakes
 
 > [!mistake] Spaces in names
@@ -342,4 +348,10 @@ path: ops/commands/01-tree.sh
 Show the directory tree of your home folder, but only **2 levels** deep, so you can see where the logs sit relative to everything else.
 ---solution
 tree -L 2
+:::
+
+:::reading
+- [What is a shell?](https://www.gnu.org/software/bash/manual/bash.html#What-is-a-shell_003f) and [the Bash reference manual](https://www.gnu.org/software/bash/manual/bash.html).
+- [The Linux command line](https://linuxcommand.org/tlcl.php), William Shotts' free book, chapters 1 to 3.
+- [Filesystem Hierarchy Standard](https://refspecs.linuxfoundation.org/FHS_3.0/fhs/index.html): what `/etc`, `/var`, `/usr` and friends are for.
 :::

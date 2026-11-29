@@ -118,6 +118,12 @@ consequences:
 
 Short text values can be written without quotes, as long as they contain no `: ` (colon followed by a space) and don't start with a symbol such as `-`, `[` or `#`.
 
+> [!whynot] Why not start with microservices so the system can scale?
+> Microservices solve **organizational** scaling: many teams deploying independently. They cost network calls instead of function calls, distributed transactions and sagas, eventual consistency, per-service deployment pipelines, observability across services, and versioned APIs between them. For a small team, a **modular monolith** (one deployable, with strict module boundaries and no shared tables between modules) gives most of the design benefits with none of that overhead, and well-drawn modules can be extracted into services later if a real need appears.
+
+> [!deep] Conway's law
+> In 1968 Melvin Conway observed that organizations design systems that mirror their communication structures: four teams building a compiler produce a four-pass compiler. Architecture and team structure are coupled whether you plan for it or not. The "inverse Conway manoeuvre" uses this deliberately: shape teams around the architecture you want (one team owning one bounded context end to end), so the system's boundaries stay where the teams' boundaries are. It's also why microservices succeed or fail more on team organization than on technology.
+
 :::quiz
 q: What is the main problem microservices solve?
 + letting many teams develop, deploy and scale parts of a system independently
@@ -245,7 +251,7 @@ lang: yaml
 file: adr-001.yaml
 path: docs/design/adr-001-realtime.yaml
 ---
-Record the realtime decision as a YAML ADR, in the shape of the lesson's example: `title: Separate realtime service`, `status: accepted`, `context` (any text), `decision` (any text), an `alternatives` list with at least **two** items, and a `consequences` list with at least **two** items.
+Record the realtime decision as a YAML ADR, as an architecture decision record (ADR): `title: Separate realtime service`, `status: accepted`, `context` (any text), `decision` (any text), an `alternatives` list with at least **two** items, and a `consequences` list with at least **two** items.
 ---starter
 # ADR 001
 ---rule
@@ -277,4 +283,10 @@ alternatives:
 consequences:
   - deployments of the main app no longer drop live connections
   - one more service to deploy, monitor and version
+:::
+
+:::reading
+- [Microservices](https://martinfowler.com/articles/microservices.html), James Lewis and Martin Fowler, and [MonolithFirst](https://martinfowler.com/bliki/MonolithFirst.html).
+- [Pattern: saga](https://microservices.io/patterns/data/saga.html) on microservices.io.
+- [Hexagonal architecture](https://alistair.cockburn.us/hexagonal-architecture/), Alistair Cockburn.
 :::

@@ -157,6 +157,12 @@ That `printf '[%s]\n'` trick is the best debugging tool for quoting problems.
 > [!plain] In plain English
 > Single quotes: "take this text exactly". Double quotes: "fill in variables and `$(...)`, but keep it as one piece". No quotes: "fill in, then split on spaces and expand wildcards".
 
+> [!whynot] Why not leave variables unquoted when you "know" they have no spaces?
+> Because the data changes and the script doesn't. A filename with a space, a variable that is empty (which makes `[ $x = y ]` a syntax error), or a value containing `*` that suddenly expands into a list of files: each turns a working script into a broken or dangerous one. Quoting costs two characters and makes the script correct for every value. `shellcheck` flags unquoted expansions for exactly this reason.
+
+> [!deep] The exact order of expansions
+> Bash expands a command line in a fixed order: **brace expansion**, then **tilde**, **parameter and variable**, **arithmetic** and **command substitution** (left to right), then **word splitting** of the unquoted results of those, then **pathname (glob) expansion**, and finally **quote removal**. That order explains many puzzles: `{1..$n}` doesn't work because braces are expanded before `$n` is; an unquoted `$var` containing `*.txt` is split and then globbed; and quotes protect a value from the last three steps, which is why `"$var"` stays one word.
+
 ## Common mistakes
 
 > [!mistake] Unquoted variables holding file names
@@ -374,4 +380,10 @@ path: ops/commands/04-glob.sh
 List (with `ls`) only the files in `logs` whose names start with `a` or `c` and end in `.log`, using a single glob with a character class.
 ---solution
 ls logs/[ac]*.log
+:::
+
+:::reading
+- [Shell expansions](https://www.gnu.org/software/bash/manual/bash.html#Shell-Expansions) and [quoting](https://www.gnu.org/software/bash/manual/bash.html#Quoting) in the Bash manual.
+- [Quotes](https://mywiki.wooledge.org/Quotes) on the Wooledge Bash wiki, the community's reference for getting quoting right.
+- [ShellCheck](https://www.shellcheck.net/): paste a script to see its quoting bugs.
 :::

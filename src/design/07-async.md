@@ -106,6 +106,12 @@ When producers outrun consumers, the queue grows. Monitor **queue depth** and **
 
 Taskboard's design: task events go to a log; a stream job keeps **per-workspace, per-day counters** ("tasks completed today") for the dashboard; raw events also land in object storage (S3) partitioned by date, and nightly batch queries produce detailed reports for team leads. Both read the same events.
 
+> [!whynot] Why not aim for exactly-once delivery?
+> Across a network, exactly-once **delivery** is impossible in general: a consumer can process a message and crash before acknowledging it, so the broker must redeliver or risk losing it. Systems that advertise exactly-once (Kafka transactions, for example) provide exactly-once **processing** within their own boundaries, which ends where your database or email provider begins. The practical design is at-least-once delivery plus **idempotent** consumers (deduplicate by message id, or make the operation naturally idempotent), which gives the effect of exactly once.
+
+> [!deep] Why Kafka is a log, not a queue
+> A classic queue (SQS, RabbitMQ) hands each message to one consumer and deletes it once acknowledged. **Kafka** stores messages in an append-only, partitioned **log** kept for a retention period; consumers track their own position (offset) in each partition. That means many independent consumer groups can read the same events, a consumer can **replay** from an earlier offset after a bug, and ordering is guaranteed within a partition (so events for one key, sent to one partition, stay in order). Throughput comes from sequential disk writes, batching and the OS page cache. The trade-off: parallelism per consumer group is capped by the number of partitions.
+
 :::quiz
 q: Why publish a `task.assigned` event instead of sending the email inside the request?
 + the request stays fast and keeps working even if the email provider is slow or down
@@ -183,7 +189,7 @@ mode: code
 lang: python
 file: tasks.py
 ---
-Write the lesson's `assign_task(conn, task_id: int, user_id: int)`: **in one transaction** (`with conn.transaction():`), run `conn.execute("UPDATE tasks SET assignee_id = %s WHERE id = %s", (user_id, task_id))` and then insert the outbox row with `conn.execute("INSERT INTO outbox (topic, payload) VALUES (%s, %s)", ("task.assigned", json.dumps({"task_id": task_id, "user_id": user_id})))`.
+Write `assign_task(conn, task_id: int, user_id: int)` using the **transactional outbox** pattern (the task update and the event are saved together or not at all): **in one transaction** (`with conn.transaction():`), run `conn.execute("UPDATE tasks SET assignee_id = %s WHERE id = %s", (user_id, task_id))` and then insert the outbox row with `conn.execute("INSERT INTO outbox (topic, payload) VALUES (%s, %s)", ("task.assigned", json.dumps({"task_id": task_id, "user_id": user_id})))`.
 ---starter
 import json
 ---rule
@@ -272,4 +278,10 @@ def handle(event: dict):
     send_notification(event["assignee_id"], event["task_id"])
 ---explain
 The broker delivers at least once; recording the event id makes a redelivery harmless, so Ben gets one email, not two.
+:::
+
+:::reading
+- [The log: what every software engineer should know about real-time data's unifying abstraction](https://engineering.linkedin.com/distributed-systems/log-what-every-software-engineer-should-know-about-real-time-datas-unifying), Jay Kreps.
+- [Transactional outbox pattern](https://microservices.io/patterns/data/transactional-outbox.html) on microservices.io.
+- [Amazon SQS developer guide](https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/welcome.html).
 :::

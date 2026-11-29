@@ -189,14 +189,14 @@ Never leak stack traces or SQL errors to clients. Log them server-side and retur
 | title is required and at most 200 characters | `@NotBlank @Size(max = 200)` |
 | key-13 is exactly a key like `TB-123` | `@Pattern(regexp = "TB-\\d+")` |
 | assignee is required | `@NotBlank` |
-| points between 1450 (printing press) and this points | `@Min(1450)` + a custom check, or `@PastOrPresent` on a date |
+| story points between 1 and 100 | `@Min(1) @Max(100)` |
 
 ```java
 public record TaskRequest(
         @NotBlank @Pattern(regexp = "TB-\\d+", message = "must be a key like `TB-123`") String key,
         @NotBlank @Size(max = 200) String title,
         @NotBlank String assignee,
-        @Min(1450) @Max(2100) int points
+        @Min(1) @Max(100) int points
 ) {}
 ```
 
@@ -218,6 +218,12 @@ A frontend can map `errors` straight onto form fields.
 
 > [!plain] In plain English
 > Validation annotations describe what valid data looks like; `@Valid` tells Spring to check it before your method runs; the advice class decides what the error response looks like.
+
+> [!whynot] Why not validate inside the controller with if statements?
+> Hand-written checks in controllers get duplicated across endpoints, drift apart, and report one error at a time. Bean Validation annotations on the request DTO declare the rules where the data is defined, run automatically with `@Valid`, report **every** violation at once, and can be reused for nested objects. Then one `@RestControllerAdvice` turns them into a consistent error format for the whole API.
+
+> [!deep] Hibernate Validator and where validation runs
+> Bean Validation (Jakarta Validation) is a specification; **Hibernate Validator** is the implementation Spring Boot uses. With `@Valid` on a `@RequestBody`, validation runs during argument resolution, before your method is called, and failures throw `MethodArgumentNotValidException`. For `@PathVariable`/`@RequestParam` constraints, Spring 6.1+ validates them as method parameters and throws `HandlerMethodValidationException`. On a service class annotated `@Validated`, a proxy validates method arguments and return values (`ConstraintViolationException`). Knowing which exception each path throws is what makes the global handler complete.
 
 ## Common mistakes
 
@@ -650,7 +656,7 @@ lang: java
 file: TaskRequest.java
 path: spring/src/main/java/dev/taskboard/TaskRequest.java
 ---
-Add constraints to `TaskRequest`: `key` is not blank and matches `TB-\\d+` with message `"must be a key like `TB-123`"`; `title` is not blank and at most 200 characters; `assignee` is not blank; `points` is between 1450 and 2100.
+Add constraints to `TaskRequest`: `key` is not blank and matches `TB-\\d+` with message `"must be a key like `TB-123`"`; `title` is not blank and at most 200 characters; `assignee` is not blank; `points` is between 1 and 100.
 ---starter
 package dev.taskboard;
 
@@ -672,8 +678,8 @@ public record TaskRequest(
 @NotBlank\s+String\s+assignee
 `assignee`: `@NotBlank`
 ---rule
-@Min\(\s*1450\s*\)\s+@Max\(\s*2100\s*\)\s+int\s+points
-`points`: `@Min(1450) @Max(2100)`
+@Min\(\s*1\s*\)\s+@Max\(\s*100\s*\)\s+int\s+points
+`points`: `@Min(1) @Max(100)`
 ---solution
 package dev.taskboard;
 
@@ -683,7 +689,7 @@ public record TaskRequest(
         @NotBlank @Pattern(regexp = "TB-\\d+", message = "must be a key like `TB-123`") String key,
         @NotBlank @Size(max = 200) String title,
         @NotBlank String assignee,
-        @Min(1450) @Max(2100) int points
+        @Min(1) @Max(100) int points
 ) {}
 :::
 
@@ -734,4 +740,10 @@ public class TaskboardExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     }
 }
+:::
+
+:::reading
+- [Validation](https://docs.spring.io/spring-framework/reference/core/validation/beanvalidation.html) in the Spring Framework reference.
+- [Jakarta Validation built-in constraints](https://jakarta.ee/specifications/bean-validation/3.0/apidocs/jakarta/validation/constraints/package-summary.html).
+- [Error responses and ProblemDetail](https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-ann-rest-exceptions.html).
 :::

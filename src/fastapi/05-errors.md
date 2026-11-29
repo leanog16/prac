@@ -150,6 +150,12 @@ def get_task(task_id: int):
 > [!plain] In plain English
 > Raising an exception stops the function immediately. FastAPI catches `HTTPException` (and any exception you registered a handler for) and turns it into an error response.
 
+> [!whynot] Why not return `{"error": "not found"}` with status 200?
+> Clients, proxies, monitoring and retry logic all read the **status code**, not your body. A 200 with an error inside is cached as a success, counted as a success in dashboards, never retried and never alerted on, and every client has to parse the body to discover something went wrong. Use the right 4xx/5xx code, and put details in a consistent error body (FastAPI's `{"detail": …}`, or RFC 9457 Problem Details) so clients get both.
+
+> [!deep] How FastAPI turns an exception into a response
+> When your endpoint raises, Starlette's exception middleware looks up a handler by exception class, walking the class hierarchy. `HTTPException` has a built-in handler that returns its status code, `detail` and headers. `RequestValidationError` (raised before your function runs) returns 422 with the error list. Anything unhandled reaches `ServerErrorMiddleware`, which logs the traceback and returns a plain 500 (with the traceback only in debug mode). `@app.exception_handler(MyError)` registers your own handler, which is how domain exceptions like `TaskNotFound` stay free of HTTP details and get translated in one place.
+
 ## Common mistakes
 
 > [!mistake] Returning instead of raising
@@ -601,4 +607,10 @@ def create_task(data: TaskCreate):
     task = {"id": len(TASKS) + 1, "status": "todo", **data.model_dump()}
     TASKS.append(task)
     return task
+:::
+
+:::reading
+- [Handling errors](https://fastapi.tiangolo.com/tutorial/handling-errors/) in the FastAPI tutorial.
+- [RFC 9457: Problem Details for HTTP APIs](https://www.rfc-editor.org/rfc/rfc9457.html).
+- [HTTP status codes](https://developer.mozilla.org/en-US/docs/Web/HTTP/Status) on MDN.
 :::

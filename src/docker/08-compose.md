@@ -202,6 +202,12 @@ docker compose logs -f api       # follow the API's logs
 docker compose down              # stop and remove containers + network (volume kept)
 ```
 
+> [!whynot] Why not a shell script full of `docker run` commands?
+> A script runs commands in order; Compose describes the **desired state**. `docker compose up` works out what exists, creates only what's missing, recreates only services whose configuration changed, creates the network and volumes, and handles start order and health dependencies. Tearing down is one command, the file is readable as documentation of the whole app, and every developer and CI job gets the same setup. The script version needs all of that written and maintained by hand, and it usually breaks on the second run.
+
+> [!deep] How Compose names and tracks things
+> Compose has no database of its own. Every container, network and volume it creates gets **labels** (`com.docker.compose.project`, `…service`, a hash of the service's configuration). On `up`, Compose asks Docker for objects with the project's label and compares the stored config hash with the current one to decide what to recreate. The project name defaults to the directory name and prefixes every object (`taskboard-db-1`, `taskboard_default`), which is why running the same file from two directories gives two independent stacks, and why `-p name` matters in CI where checkouts may share a directory name.
+
 ## Common mistakes
 
 > [!mistake] Tabs in YAML
@@ -445,6 +451,7 @@ docker compose logs cache
 id: dco-fix-yaml
 level: 3
 title: Fix the broken file
+debug: true
 mode: file
 file: compose.yaml
 cwd: /home/student/site
@@ -578,4 +585,10 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
+:::
+
+:::reading
+- [Compose file reference](https://docs.docker.com/reference/compose-file/) and [how Compose works](https://docs.docker.com/compose/intro/compose-application-model/).
+- [Control startup order](https://docs.docker.com/compose/how-tos/startup-order/): `depends_on` with health conditions.
+- [The Compose Specification](https://compose-spec.io/), the open standard behind the file format.
 :::

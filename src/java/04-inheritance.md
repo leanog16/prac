@@ -159,6 +159,12 @@ The famous trap is `class Stack extends ArrayList`: the stack inherits `add(inde
 > [!mistake] Deep hierarchies
 > `Item → PhysicalItem → PrintedItem → BoundItem → Task → Hardcover` is hard to understand and harder to change. Keep hierarchies shallow, one or two levels, and use interfaces (next lesson) for shared capabilities.
 
+> [!whynot] Why not inherit just to reuse some methods?
+> Inheriting to reuse code also inherits **everything else**: every public method becomes part of your class's API (a `Stack extends ArrayList` lets anyone insert in the middle), and your class now depends on the parent's implementation details, so a change in the parent can break it. If the relationship isn't truly "is a", hold the reusable object as a field and delegate to it (composition). Reserve inheritance for genuine subtypes that honour the parent's contract.
+
+> [!deep] How dynamic dispatch is implemented
+> Each class has a **virtual method table** (vtable): an array of pointers to its methods' code, where a subclass's table copies its parent's entries and replaces the ones it overrides. A call like `task.describe()` compiles to "invoke the `describe` slot of whatever class this object actually is", so the right override runs even though the variable's type is the parent. The JIT often removes this indirection: if only one implementation has been seen at a call site, it calls (or inlines) it directly, with a cheap check that deoptimizes if a different class ever turns up. `final` methods and classes make that guarantee explicit.
+
 :::quiz
 q: What must a subclass constructor do if the parent has only `WorkItem(String id, String title)`?
 + call `super(id, title)` as its first statement
@@ -187,7 +193,7 @@ why: Equal objects must have equal hash codes.
 :::
 
 :::quiz
-q: Which relationship should `Assignment` have with `Member`?
+q: An `Assignment` records which `Member` took a work item. How should the `Assignment` class relate to `Member`?
 - Assignment extends Member
 - Member extends Assignment
 + Assignment has a Member field (composition)
@@ -204,6 +210,21 @@ lang: java
 file: Bug.java
 ---
 Write `Bug extends WorkItem` with a `private final int severity`, a public constructor `Bug(String id, String title, int severity)` that calls `super(id, title)`, and overrides (with `@Override`) of `targetDays()` returning `7` and `describe()` returning `getTitle() + " (bug, severity " + severity + ")"`.
+
+`WorkItem` already exists:
+
+```java
+public class WorkItem {
+    public WorkItem(String id, String title)
+    public String getId()
+    public String getTitle()
+    public boolean isAvailable()   // true until pickUp()
+    public void pickUp()
+    public void putBack()
+    public int targetDays()        // 21 by default
+    public String describe()       // returns the title by default
+}
+```
 ---starter
 public class Bug {
 }
@@ -308,11 +329,29 @@ title: Predict: which describe()?
 mode: answer
 ---
 ```java
+public class WorkItem {
+    private final String title;
+    public WorkItem(String id, String title) { this.title = title; }
+    public String getTitle() { return title; }
+    public int targetDays() { return 21; }
+    public String describe() { return title; }
+}
+
+public class Bug extends WorkItem {
+    private final int severity;
+    public Bug(String id, String title, int severity) {
+        super(id, title);
+        this.severity = severity;
+    }
+    @Override public int targetDays() { return 7; }
+    @Override public String describe() { return getTitle() + " (bug, severity " + severity + ")"; }
+}
+
 WorkItem item = new Bug("B1", "Login crash", 2);
 System.out.println(item.describe() + " / " + item.targetDays());
 ```
 
-(using the `Bug` class from the lesson) What does it print?
+What does it print?
 ---answer
 Login crash (bug, severity 2) / 7
 ---solution
@@ -354,6 +393,21 @@ file: Milestone.java
 path: java/src/main/java/taskboard/Milestone.java
 ---
 Write `Milestone extends WorkItem` with `private final int sprint`, constructor `Milestone(String id, String title, int sprint)` calling `super`, an override of `pickUp()` that throws `new UnsupportedOperationException("Milestones are not assignable")`, and an override of `describe()` returning `super.describe() + " (sprint " + sprint + ")"`.
+
+`WorkItem` already exists:
+
+```java
+public class WorkItem {
+    public WorkItem(String id, String title)
+    public String getId()
+    public String getTitle()
+    public boolean isAvailable()   // true until pickUp()
+    public void pickUp()
+    public void putBack()
+    public int targetDays()        // 21 by default
+    public String describe()       // returns the title by default
+}
+```
 ---starter
 public class Milestone {
 }
@@ -403,6 +457,8 @@ file: Assignment.java
 path: java/src/main/java/taskboard/Assignment.java
 ---
 Write an immutable `Assignment` class (not a subclass of anything) with `private final` fields `WorkItem item`, `Member member` and `LocalDate dueOn`, a public constructor taking all three, getters, and `public boolean isOverdue(LocalDate today)` returning `today.isAfter(dueOn)`.
+
+`WorkItem` and `Member` already exist: `WorkItem(String id, String title)` as above, and `Member(String name, String email)` with `getName()`, `getEmail()`, `getOpenTasks()` and `addTask()`.
 ---starter
 import java.time.LocalDate;
 ---rule
@@ -448,4 +504,9 @@ public final class Assignment {
         return today.isAfter(dueOn);
     }
 }
+:::
+
+:::reading
+- [Inheritance](https://docs.oracle.com/javase/tutorial/java/IandI/subclasses.html) in the Java tutorials.
+- *Effective Java*, item 18: favor composition over inheritance.
 :::

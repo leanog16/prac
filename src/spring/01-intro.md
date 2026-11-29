@@ -3,6 +3,7 @@ id: spring-intro
 title: Spring Boot essentials
 summary: What Spring and Spring Boot are, starters and auto-configuration, the project layout, the Maven wrapper and the build lifecycle, @SpringBootApplication and component scanning, running the fat jar, and changing settings from the command line.
 minutes: 30
+requires: java-interfaces
 ---
 > [!project] Track project: Taskboard's Java API
 > **Taskboard** is the task tracker that runs through every track on this site. In this track you build its API in Spring Boot: a board of tasks, members who pick them up, assignments with due dates, and team leads who manage it all. It's the same product the FastAPI track builds in Python, and the same domain the Java OOP track models in plain Java; here it becomes a production Spring Boot service. Each lesson's **Project** exercises add the next piece, saved to `spring/` in your Taskboard repo.
@@ -182,6 +183,12 @@ When startup fails, the answer is almost always in that log, in the `APPLICATION
 > [!plain] In plain English
 > Spring Boot is a ready-made skeleton: you add the parts your app needs as "starters", and Boot configures them with sensible defaults you can override in `application.properties`.
 
+> [!whynot] Why not plain Spring Framework, or no framework at all?
+> Plain Spring works, but you'd configure the web server, JSON mapping, datasource, transaction manager and logging by hand, consistently, in every service. Spring Boot's starters and auto-configuration give you production-ready defaults in one dependency each, and back off as soon as you define your own beans. Going framework-free (just a servlet container or a minimal HTTP library) is reasonable for a tiny service, but you'll rebuild dependency injection, validation, data access and testing support yourself. Lighter alternatives like Quarkus and Micronaut trade some flexibility for faster startup and less memory.
+
+> [!deep] How auto-configuration decides what to create
+> `@SpringBootApplication` includes `@EnableAutoConfiguration`, which loads the auto-configuration classes listed in `META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports` inside the starter jars. Each one is guarded by **conditions**: `@ConditionalOnClass(DataSource.class)` (is that library on the classpath?), `@ConditionalOnMissingBean` (did you define your own?), `@ConditionalOnProperty` (is a setting enabled?). So adding `spring-boot-starter-data-jpa` makes a `DataSource` appear, and declaring your own `DataSource` bean makes Boot's version step aside. Run with `--debug` (or look at `/actuator/conditions`) to see the **conditions report**: which auto-configurations matched and why the others didn't.
+
 ## Common mistakes
 
 > [!mistake] Running with `mvn` instead of `./mvnw`
@@ -242,7 +249,7 @@ id: si-run
 level: 2
 title: Build, run, call
 ---
-Build `~/spring-app` quietly, start the jar in the background with output discarded, then print the response of `GET /hello?name=Grace`.
+Build `~/spring-app` quietly, start the jar in the background with output discarded, then print the response of `GET /hello?name=Grace`. (The built jar is `spring-app/target/demo-0.0.1-SNAPSHOT.jar`.)
 ---hint
 `./mvnw -q package`, then `java -jar target/demo-0.0.1-SNAPSHOT.jar > /dev/null`.
 ---solution
@@ -257,7 +264,7 @@ id: si-port-arg
 level: 2
 title: Another port, no rebuild
 ---
-Port 8080 is taken. Build `~/spring-app` quietly, then run the jar on port **9090** using a **command-line argument** (output discarded), and print `GET /api/status` from that port.
+Port 8080 is taken. Build `~/spring-app` quietly, then run the jar on port **9090** using a **command-line argument** (output discarded), and print `GET /api/status` from that port. (The built jar is `spring-app/target/demo-0.0.1-SNAPSHOT.jar`.)
 ---solution
 cd spring-app
 ./mvnw -q package
@@ -270,7 +277,7 @@ id: si-port-env
 level: 2
 title: Configure with the environment
 ---
-Same as before, but set port **7070** with an **environment variable** instead of an argument. Print `GET /hello` from that port.
+Port 8080 is taken. Build `~/spring-app` quietly, then run the jar on port **7070** using an **environment variable** (output discarded), and print `GET /hello` from that port. (The built jar is `spring-app/target/demo-0.0.1-SNAPSHOT.jar`.)
 ---solution
 cd spring-app
 ./mvnw -q package
@@ -283,7 +290,7 @@ id: si-actuator
 level: 2
 title: Is it healthy?
 ---
-Build and start `~/spring-app` (output discarded) and print its actuator **health** endpoint.
+Build and start `~/spring-app` (output discarded) and print its actuator **health** endpoint (`/actuator/health` on the default port 8080). (The built jar is `spring-app/target/demo-0.0.1-SNAPSHOT.jar`.)
 ---solution
 cd spring-app
 ./mvnw -q package
@@ -444,4 +451,10 @@ management.endpoints.web.exposure.include=health
 spring.application.name=taskboard
 server.port=8081
 management.endpoints.web.exposure.include=health,info
+:::
+
+:::reading
+- [Spring Boot reference: developing your first application](https://docs.spring.io/spring-boot/tutorial/first-application/index.html) and [auto-configuration](https://docs.spring.io/spring-boot/reference/using/auto-configuration.html).
+- [Spring Initializr](https://start.spring.io/), for generating projects.
+- [Creating your own auto-configuration](https://docs.spring.io/spring-boot/reference/features/developing-auto-configuration.html), which shows how the built-in ones work.
 :::

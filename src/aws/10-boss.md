@@ -78,6 +78,12 @@ Good teams write a short, blameless **post-incident review** after every outage.
 
 Notice the review blames a **process and a configuration**, not a person, and every action item makes this class of failure impossible or detectable. That's how systems get more reliable over time.
 
+> [!whynot] Why not just delete the leaked access key and move on?
+> Deleting the key stops further use, but an attacker may already have used it to create **other** credentials (new IAM users, access keys, roles with trust to their account), launch resources (crypto-mining instances in every region), or copy data. Rotating the key is step one of an incident, not the end: review CloudTrail for everything the key did since it leaked, remove anything it created, check every region, rotate other secrets that were accessible, and fix how it leaked (a committed `.env`, a public repo, a CI log).
+
+> [!deep] Detecting problems automatically
+> Several AWS services exist to find incidents before customers do. **GuardDuty** analyses CloudTrail, VPC flow logs and DNS logs for known-bad patterns: credentials used from unusual locations, instances talking to crypto-mining pools, API calls typical of reconnaissance. **Security Hub** aggregates findings and checks accounts against standards (CIS, AWS Foundational Security Best Practices). **IAM Access Analyzer** finds resources shared outside your account or organization. **AWS Config** records every resource's configuration history and flags drift from rules. Routed to EventBridge and on to a chat channel or pager, they turn a public bucket or a leaked key into an alert within minutes.
+
 :::exercise
 id: ab-policy
 level: 4
@@ -449,4 +455,10 @@ VPC gateway endpoint
 S3 gateway endpoint
 ---explain
 A gateway endpoint for S3 is free and routes S3 traffic privately. ECR also needs interface endpoints (ecr.api, ecr.dkr), whose layers are served from S3 too.
+:::
+
+:::reading
+- [AWS security incident response guide](https://docs.aws.amazon.com/whitepapers/latest/aws-security-incident-response-guide/aws-security-incident-response-guide.html).
+- [Amazon GuardDuty](https://docs.aws.amazon.com/guardduty/latest/ug/what-is-guardduty.html) and [AWS Security Hub](https://docs.aws.amazon.com/securityhub/latest/userguide/what-is-securityhub.html).
+- [AWS Architecture Center](https://aws.amazon.com/architecture/): reference architectures and the Well-Architected lenses.
 :::

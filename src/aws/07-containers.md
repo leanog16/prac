@@ -3,6 +3,7 @@ id: aws-containers
 title: Containers on AWS: ECR & ECS
 summary: Pushing images to ECR with lifecycle policies and scanning, ECS concepts (clusters, task definitions, services), Fargate vs EC2 capacity, writing a task definition with secrets and logs, services behind an ALB with health checks, rolling deployments and the circuit breaker, autoscaling, ECS Exec, and when to choose App Runner or EKS.
 minutes: 45
+requires: aws-vpc, docker-images, cicd-containers
 ---
 > [!project] Taskboard, step 7: the API on Fargate
 > This is the step that replaces the single EC2 box: Taskboard's image in ECR, a task definition with its secrets and logs, and an ECS service across two AZs behind the ALB, deployed by the pipeline from the CI/CD track.
@@ -212,6 +213,12 @@ The concepts transfer directly; production adds what Compose can't do on one hos
 
 > [!plain] In plain English
 > A task definition describes **one copy** of Taskboard; a service keeps **N copies** running, replaces broken ones, and swaps in new versions safely.
+
+> [!whynot] Why not Kubernetes (EKS) for everything?
+> Kubernetes is powerful and portable, but it's a platform you have to run: upgrades every few months, add-ons for ingress, autoscaling, logging and secrets, and people who understand it. **ECS on Fargate** covers most web services and workers with far less to operate, integrates directly with IAM, load balancers and CloudWatch, and has no cluster to upgrade. Choose EKS when you need the Kubernetes ecosystem, run many teams' workloads on a shared platform, or need portability across clouds.
+
+> [!deep] What Fargate does with your task
+> Each Fargate task runs in its own isolated micro-VM (built on Firecracker technology), not on a shared instance you can see, so tasks from different customers never share a kernel. ECS gives each task an elastic network interface in your subnet (`awsvpc` mode), which is why tasks get their own private IP and security groups. When a task starts, the agent pulls the image from ECR (through a NAT gateway or VPC endpoints), fetches secrets referenced in the task definition from Secrets Manager or Parameter Store using the **task execution role**, and starts the containers; your code then uses the **task role** for its own AWS calls. Mixing up those two roles is one of the most common ECS errors.
 
 :::quiz
 q: Which network mode does Fargate require?
@@ -625,4 +632,10 @@ aws ecs create-service --cluster taskboard --service-name taskboard-api \
   --network-configuration "awsvpcConfiguration={subnets=[subnet-0priv-a,subnet-0priv-b],securityGroups=[sg-0api],assignPublicIp=DISABLED}" \
   --load-balancers "targetGroupArn=arn:aws:elasticloadbalancing:eu-west-1:222222222222:targetgroup/taskboard/abc123,containerName=api,containerPort=8000" \
   --deployment-configuration "deploymentCircuitBreaker={enable=true,rollback=true}"
+:::
+
+:::reading
+- [Amazon ECS developer guide](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/Welcome.html): [task definitions](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task_definitions.html) and [task IAM roles](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/task-iam-roles.html).
+- [ECS deployment circuit breaker](https://docs.aws.amazon.com/AmazonECS/latest/developerguide/deployment-circuit-breaker.html).
+- [Amazon ECR user guide](https://docs.aws.amazon.com/AmazonECR/latest/userguide/what-is-ecr.html).
 :::

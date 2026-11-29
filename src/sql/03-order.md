@@ -108,6 +108,12 @@ Read it as: "by category A→Z; inside a category, most expensive first; if pric
 SELECT product_id, name FROM products WHERE product_id > 5 ORDER BY product_id LIMIT 5;
 ```
 
+> [!whynot] Why not paginate with `LIMIT 20 OFFSET 100000`?
+> `OFFSET` doesn't skip rows for free: the database still finds and sorts the first 100,020 rows, then throws away 100,000 of them, so every page is slower than the last. Rows inserted or deleted between requests also shift everything, so users see duplicates or miss items. **Keyset pagination** remembers the last row's sort key and asks for the next ones after it: `WHERE (created_at, id) < (?, ?) ORDER BY created_at DESC, id DESC LIMIT 20`. With an index on those columns, page 5,000 costs the same as page 1. The trade-off is that you can't jump straight to page 300.
+
+> [!deep] How ORDER BY … LIMIT can avoid sorting at all
+> Sorting a large result is expensive: O(n log n), possibly spilling to disk. But an index is already a sorted structure. If there's an index on the `ORDER BY` columns (after any equality filters), the database can **walk the index in order** and stop as soon as it has `LIMIT` rows: no sort step. When it can't, a smart engine still avoids a full sort for `ORDER BY … LIMIT k` by keeping only the best k rows in a heap as it scans, the "top-N" optimization. In SQLite, `EXPLAIN QUERY PLAN` shows `USE TEMP B-TREE FOR ORDER BY` when it has to sort; its absence means an index supplied the order.
+
 ## Common mistakes
 
 > [!mistake] `DESC` applies to one column only
@@ -280,4 +286,10 @@ path: db/reports/03-board-view.sql
 List every task that is not `done` as `board_id`, `priority`, `title`, sorted by board (lowest id first), then priority (1 first), then title.
 ---solution
 SELECT board_id, priority, title FROM tasks WHERE status <> 'done' ORDER BY board_id, priority, title;
+:::
+
+:::reading
+- [ORDER BY](https://www.sqlite.org/lang_select.html#orderby) and [LIMIT](https://www.sqlite.org/lang_select.html#limitoffset) in the SQLite SELECT documentation.
+- [Sorting rows](https://www.postgresql.org/docs/current/queries-order.html) and [LIMIT and OFFSET](https://www.postgresql.org/docs/current/queries-limit.html) in the PostgreSQL manual.
+- [We need tool support for keyset pagination](https://use-the-index-luke.com/no-offset), Markus Winand on why OFFSET pagination hurts.
 :::

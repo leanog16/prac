@@ -207,6 +207,12 @@ In `":n:l:h"`, a colon **after** a letter means "takes a value"; the leading col
 > [!plain] In plain English
 > A function is a named mini-script inside your script. `getopts` reads the `-x value` flags one at a time so you don't have to parse `$1`, `$2` by hand.
 
+> [!whynot] Why not return data with `return`?
+> `return` sets the function's **exit status**: a number from 0 to 255 meaning success or failure, so `return 300` wraps around, and strings are impossible. To return data, print it on stdout and capture it with `$(myfunc)`, or assign to a variable the caller names (`printf -v "$1" …` or a `local -n` nameref). Keep `return` for success and failure so the function works with `if` and `&&`.
+
+> [!deep] Dynamic scoping in Bash
+> Most languages use lexical scope: a function sees the variables where it was *written*. Bash uses **dynamic scope**: a function sees the variables of whoever *called* it, including the caller's `local` variables. So a helper that forgets `local` can silently overwrite a variable in its caller (classically, a loop counter `i`), and a function can accidentally depend on a variable that only exists in one calling context. Declaring every function variable `local` avoids both. Arrays can't be passed as arguments directly; pass their elements with `"${arr[@]}"`, or a name with `local -n`.
+
 ## Common mistakes
 
 > [!mistake] Using `return` to send back text
@@ -514,4 +520,10 @@ while getopts "n:" opt; do
 done
 shift $((OPTIND - 1))
 cut -d' ' -f1 "$1" | sort | uniq -c | sort -rn | head -n "$n"
+:::
+
+:::reading
+- [Shell functions](https://www.gnu.org/software/bash/manual/bash.html#Shell-Functions) and [arrays](https://www.gnu.org/software/bash/manual/bash.html#Arrays) in the Bash manual.
+- [BashGuide: arrays](https://mywiki.wooledge.org/BashGuide/Arrays) on the Wooledge wiki.
+- [getopts](https://www.gnu.org/software/bash/manual/bash.html#index-getopts) in the Bash manual.
 :::

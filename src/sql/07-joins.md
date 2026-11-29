@@ -151,6 +151,12 @@ Building in stages lets you **check the grain at each step**. If a join multipli
 > [!plain] In plain English
 > A join lines up rows from two tables wherever the `ON` condition matches, like matching invoice lines to a price list by product number. An inner `JOIN` drops rows that have no partner on the other side.
 
+> [!whynot] Why not keep everything in one wide table and skip joins?
+> A single table with the department name, manager name and city repeated on every employee row needs no joins, but every repeated fact can drift: rename a department and you must update hundreds of rows, and one missed row leaves the data contradicting itself. Joins are how a normalized schema reassembles facts that are stored once. They're also cheaper than people fear: joining on indexed keys is fast. Denormalize later, for measured read hot spots, not up front.
+
+> [!deep] Three ways to execute a join
+> A join is a description; the engine picks an algorithm. **Nested loop**: for each row on one side, look up matches on the other, ideally through an index (SQLite uses nested loops for everything and leans on indexes, building a temporary automatic index if it must). **Hash join**: build a hash table on the smaller input's join key, then stream the larger input and probe it: great for big unindexed equi-joins (PostgreSQL, MySQL 8, SQL Server). **Merge join**: sort both inputs on the key (or read them in order from indexes) and walk them together. The planner chooses using table sizes and statistics, and the join **order** matters even more: joining the most selective tables first keeps intermediate results small.
+
 ## Common mistakes
 
 > [!mistake] Fan-out double counting
@@ -409,4 +415,10 @@ path: db/reports/07-open-per-person.sql
 For each member with at least one open (not `done`) task, return their `name` and `open_tasks`, most first, ties by name.
 ---solution
 SELECT m.name, COUNT(*) AS open_tasks FROM tasks t JOIN members m ON m.member_id = t.assignee_id WHERE t.status <> 'done' GROUP BY m.member_id, m.name ORDER BY open_tasks DESC, m.name;
+:::
+
+:::reading
+- [Joins between tables](https://www.postgresql.org/docs/current/tutorial-join.html) in the PostgreSQL tutorial.
+- [The SQLite query optimizer overview](https://www.sqlite.org/optoverview.html), including how it orders joins.
+- [The join operation](https://use-the-index-luke.com/sql/join) in *Use The Index, Luke*: nested loops, hash joins and merge joins.
 :::
